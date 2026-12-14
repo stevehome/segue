@@ -157,8 +157,8 @@ def build_ass(words, W, H, theme, dur, font_name="Inter"):
 def to_srt(words, max_chars=32):
     """Plain .srt for platforms that take a caption file (LinkedIn, YouTube)."""
     def t(x):
-        x = max(0.0, x)
-        return f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x * 1000) % 1000:03d}"
+        ms = round(max(0.0, x) * 1000)
+        return f"{ms // 3600000:02d}:{ms % 3600000 // 60000:02d}:{ms % 60000 // 1000:02d},{ms % 1000:03d}"
     out = []
     caps = chunk(words, max_chars)
     for i, cap in enumerate(caps, 1):
