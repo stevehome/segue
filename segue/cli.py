@@ -20,6 +20,7 @@ from .captions import to_srt
 from .framing import find_faces, probe
 
 THEME_FILE = "segue-theme.json"
+BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 
 
 def need_ffmpeg():
@@ -65,8 +66,18 @@ def cmd_init(args):
     T.interview(T.load(path), path)
 
 
+def find_brand(name):
+    """Path of NAME.json in the first brand folder that has it."""
+    dirs = [os.path.expanduser(d) for d in BRAND_DIRS]
+    for d in dirs:
+        path = os.path.join(d, name + ".json")
+        if os.path.exists(path):
+            return path
+    sys.exit(f"No brand called {name}. Looked for {name}.json in: {', '.join(BRAND_DIRS)}")
+
+
 def load_theme(args, interactive):
-    path = args.theme or THEME_FILE
+    path = args.theme or (find_brand(args.brand) if args.brand else THEME_FILE)
     theme = T.load(path)
     if not os.path.exists(path) and interactive:
         theme = T.interview(theme, path)
@@ -173,7 +184,9 @@ def main(argv=None):
     m = sub.add_parser("make", help="make a video")
     m.add_argument("video", nargs="?")
     common(m)
-    m.add_argument("--theme", help=f"brand theme file (default ./{THEME_FILE})")
+    which = m.add_mutually_exclusive_group()
+    which.add_argument("--theme", help=f"brand theme file (default ./{THEME_FILE})")
+    which.add_argument("--brand", help="brand by name: uses NAME.json from ./themes, ./examples or ~/.config/segue")
     m.add_argument("--title")
     m.add_argument("--name", help="speaker's name")
     m.add_argument("--role", help="speaker's role")

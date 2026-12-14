@@ -156,6 +156,7 @@ segue VIDEO [options]
   --fix HEARD=RIGHT    correct a misheard word everywhere, e.g. --fix "meet-up=meetup"
   --focus X,Y          frame a fixed point instead of tracking faces
   --theme FILE         use a different brand theme
+  --brand NAME         use NAME.json from ./themes, ./examples or ~/.config/segue
   --lang CODE          non-English speech (needs the Whisper extra, see the FAQ)
   --out DIR            where to save (default: segue-out next to the video)
   -y                   never ask questions (for scripts and Claude)

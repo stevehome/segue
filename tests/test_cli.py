@@ -9,7 +9,7 @@ from conftest import WORDS
 def ns(**kw):
     base = dict(words=None, retranscribe=False, fix=None, backend="auto", lang=None, out=None, video=None,
                 start=None, end=None, focus=None, style=None, zoom=None, theme=None, title=None, name=None,
-                role=None)
+                role=None, brand=None)
     return argparse.Namespace(**{**base, **kw})
 
 
@@ -144,3 +144,33 @@ def test_module_entry_point_runs_the_cli():
     import sys
     out = subprocess.run([sys.executable, "-m", "segue", "--version"], capture_output=True, text=True)
     assert out.stdout.strip() == f"segue {__version__}"
+
+
+def test_brand_is_found_by_name_in_the_first_folder_that_has_it(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for d in ("themes", "examples"):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / "acme.json").write_text("{}")
+    (tmp_path / "examples" / "other.json").write_text("{}")
+    assert cli.find_brand("acme") == "themes/acme.json"
+    assert cli.find_brand("other") == "examples/other.json"
+
+
+def test_unknown_brand_says_where_it_looked(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with pytest.raises(SystemExit, match="No brand called nope.*themes, examples"):
+        cli.find_brand("nope")
+
+
+def test_brand_flag_loads_that_brands_theme(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "themes").mkdir()
+    (tmp_path / "themes" / "acme.json").write_text('{"brand": "Acme"}')
+    assert cli.load_theme(ns(brand="acme"), interactive=False)["brand"] == "Acme"
+
+
+def test_theme_and_brand_cannot_be_combined(clip):
+    with pytest.raises(SystemExit) as e:
+        cli.main([clip, "--theme", "a.json", "--brand", "b"])
+    assert e.value.code == 2
