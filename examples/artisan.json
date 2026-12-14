@@ -1,0 +1,28 @@
+{
+  "brand": "ArtisanAi",
+  "logo": "artisan-logo.png",
+  "logo_end": null,
+  "logo_white": false,
+  "logo_corner": "top-left",
+  "colors": {
+    "accent": "#F6D764",
+    "dark": "#070B0A",
+    "text": "#FFFFFF"
+  },
+  "font": "fonts/SpaceGrotesk-Bold.ttf",
+  "captions": {
+    "style": "highlight",
+    "position": "auto",
+    "size": 1.0,
+    "uppercase": false
+  },
+  "zoom": {
+    "mode": "punch",
+    "strength": 1.2
+  },
+  "end_card": {
+    "headline": "Artisan.AI, consultancy and development for AI-powered applications.",
+    "cta": "artisan.ai",
+    "seconds": 3
+  }
+}
