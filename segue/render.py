@@ -1,5 +1,6 @@
 """Put it all together: reframe + zoom, logo, title, name tag, subtitles, end card."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,8 +40,17 @@ def _face_box(faces, framer, dw, dh, W, t):
     return ((fx - fh * 0.45 - x) * s, (fy - fh * 0.6 - y) * s, (fx + fh * 0.45 - x) * s, (fy + fh * 0.5 - y) * s)
 
 
-def render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title=None, name=None,
-           role=None, faces=(), focus=None, quiet=False):
+def render(*args, **kwargs):
+    """Render one video; scratch files live in a temp folder that is always removed."""
+    tmp = tempfile.mkdtemp(prefix="segue-")
+    try:
+        return _render(*args, tmp=tmp, **kwargs)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title=None, name=None,
+            role=None, faces=(), focus=None, quiet=False, *, tmp):
     W, H = FORMATS[fmt]
     sw, sh, length = probe(video)
     end = min(end or length, length)
@@ -62,7 +72,6 @@ def render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title=
     framer = Framer(dw, dh, W, H, shots, centres, z.get("mode", "punch"),
                     drift=0.0 if z.get("mode") == "off" else 0.03)
 
-    tmp = tempfile.mkdtemp(prefix="segue-")
     ass = os.path.join(tmp, "captions.ass")
     font_name, fonts_dir = "Inter", cards.FONTS
     if theme.get("font") and os.path.exists(theme["font"]):
@@ -128,20 +137,24 @@ def render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title=
 
     import cv2
     total, size, frame = round(dur * FPS), dw * dh * 3, None
-    for i in range(total):
-        buf = dec.stdout.read(size)
-        if len(buf) == size:
-            frame = np.frombuffer(buf, np.uint8).reshape(dh, dw, 3)
-        x, y, w, h = framer.window(i / FPS)
-        s = W / w
-        m = np.float32([[s, 0, -x * s], [0, s, -y * s]])
-        out = cv2.warpAffine(frame, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        enc.stdin.write(out.tobytes())
-        if not quiet and i % FPS == 0:
-            print(f"\r  {fmt}: {100 * i // total}%", end="", file=sys.stderr, flush=True)
-    dec.stdout.close()
-    dec.wait()
-    enc.stdin.close()
+    try:
+        for i in range(total):
+            buf = dec.stdout.read(size)
+            if len(buf) == size:
+                frame = np.frombuffer(buf, np.uint8).reshape(dh, dw, 3)
+            x, y, w, h = framer.window(i / FPS)
+            s = W / w
+            m = np.float32([[s, 0, -x * s], [0, s, -y * s]])
+            out = cv2.warpAffine(frame, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            enc.stdin.write(out.tobytes())
+            if not quiet and i % FPS == 0:
+                print(f"\r  {fmt}: {100 * i // total}%", end="", file=sys.stderr, flush=True)
+        enc.stdin.close()
+    except BrokenPipeError:
+        pass  # the encoder exited early; ffmpeg has printed why
+    finally:
+        dec.kill()
+        dec.communicate()
     if enc.wait() != 0:
         sys.exit("ffmpeg failed while encoding")
     if not quiet:

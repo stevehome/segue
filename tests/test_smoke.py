@@ -1,12 +1,17 @@
 """End to end: render a 3 s synthetic clip through the real CLI and ffmpeg."""
+import glob
 import json
+import os
 import shutil
 import subprocess
+import tempfile
 
 import pytest
 
 from segue import cli
 from segue.framing import probe
+from segue.render import render
+from segue.theme import DEFAULT, merge
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 
@@ -27,3 +32,15 @@ def test_make_renders_video_preview_and_srt(tmp_path):
     assert probe(str(out / "clip-4x5.mp4"))[:2] == (1080, 1350)
     assert (out / "clip-preview.jpg").stat().st_size > 0
     assert "Hello there." in (out / "clip.srt").read_text()
+
+
+def test_encoder_failure_exits_cleanly_and_removes_temp_files(tmp_path):
+    clip = tmp_path / "clip.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=30:duration=1",
+                    "-pix_fmt", "yuv420p", str(clip)], check=True)
+    before = set(glob.glob(os.path.join(tempfile.gettempdir(), "segue-*")))
+    locked = tmp_path / "locked"
+    locked.mkdir(mode=0o555)
+    with pytest.raises(SystemExit, match="ffmpeg failed"):
+        render(str(clip), str(locked / "out.mp4"), merge(DEFAULT, {}), WORDS, focus=(0.5, 0.4), quiet=True)
+    assert set(glob.glob(os.path.join(tempfile.gettempdir(), "segue-*"))) == before
