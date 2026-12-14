@@ -1,0 +1,146 @@
+import argparse
+
+import pytest
+
+from segue import cli, __version__
+from conftest import WORDS
+
+
+def ns(**kw):
+    base = dict(words=None, retranscribe=False, fix=None, backend="auto", lang=None, out=None, video=None,
+                start=None, end=None, focus=None, style=None, zoom=None, theme=None, title=None, name=None,
+                role=None)
+    return argparse.Namespace(**{**base, **kw})
+
+
+def test_slugify():
+    assert cli.slugify("My Talk (final) v2!") == "my-talk-final-v2"
+    assert cli.slugify("***") == "video"
+
+
+def test_words_path_sits_in_the_output_folder():
+    assert cli.words_path("/a/b/My Talk.mov", "/out") == "/out/my-talk.words.json"
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--version"])
+    assert e.value.code == 0 and __version__ in capsys.readouterr().out
+
+
+def test_ffmpeg_is_required(monkeypatch):
+    monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    with pytest.raises(SystemExit, match="needs ffmpeg"):
+        cli.need_ffmpeg()
+
+
+def test_saved_transcript_is_reused_and_fixes_apply(words_file, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: pytest.fail("should not transcribe"))
+    got = cli.get_words(ns(words=words_file, fix=["Smoke=Segue", "ignored"]), "x.mp4", str(tmp_path))
+    assert [w["w"] for w in got] == ["Hello", "there.", "Segue", "test."]
+
+
+def test_missing_transcript_is_made_and_saved(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: WORDS)
+    cli.get_words(ns(), "/v/talk.mp4", str(tmp_path / "out"))
+    assert (tmp_path / "out" / "talk.words.json").exists()
+
+
+def test_retranscribe_ignores_the_saved_transcript(words_file, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: [{"w": "new", "s": 0, "e": 1}])
+    got = cli.get_words(ns(words=words_file, retranscribe=True), "x.mp4", str(tmp_path))
+    assert got[0]["w"] == "new"
+
+
+def test_transcribe_command_prints_the_text(clip, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: WORDS)
+    cli.main(["transcribe", clip, "--out", str(tmp_path)])
+    assert "Hello there. Smoke test." in capsys.readouterr().out
+
+
+def test_clip_range_hugs_the_speech():
+    words = [{"w": "a", "s": 1.0, "e": 2.0}, {"w": "b", "s": 3.0, "e": 4.0}]
+    assert cli.clip_range(ns(), words, 30.0) == (pytest.approx(0.65), pytest.approx(4.9))
+    assert cli.clip_range(ns(), words, 4.5) == (pytest.approx(0.65), 4.5)
+    assert cli.clip_range(ns(start=2.0, end=3.0), words, 30.0) == (2.0, 3.0)
+    assert cli.clip_range(ns(), [], 12.0) == (0, 12.0)
+
+
+def test_focus_skips_face_finding(monkeypatch):
+    monkeypatch.setattr(cli, "find_faces", lambda *a: pytest.fail("should not look for faces"))
+    assert cli.speaker_position(ns(focus="0.6,0.4"), "v", 0, 5) == ([], (0.6, 0.4))
+
+
+def test_no_face_found_is_explained(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "find_faces", lambda *a: [])
+    assert cli.speaker_position(ns(), "v", 0, 5) == ([], None)
+    assert "no face found" in capsys.readouterr().out
+
+
+def test_faces_are_passed_on(monkeypatch):
+    faces = [(0.0, 0.5, 0.4, 0.3)]
+    monkeypatch.setattr(cli, "find_faces", lambda *a: faces)
+    assert cli.speaker_position(ns(), "v", 0, 5) == (faces, None)
+
+
+def test_srt_times_start_at_the_clip_start(tmp_path):
+    cli.write_srt(str(tmp_path / "a.srt"), WORDS, 1.0, 3.0)
+    text = (tmp_path / "a.srt").read_text()
+    assert text.startswith("1\n00:00:00,200 --> ") and "Hello" not in text
+
+
+def test_theme_flags_override_the_file(tmp_path):
+    t = cli.load_theme(ns(theme=str(tmp_path / "none.json"), style="box", zoom="off"), interactive=False)
+    assert t["captions"]["style"] == "box" and t["zoom"]["mode"] == "off"
+
+
+def test_only_missing_details_are_asked(monkeypatch):
+    asked = []
+    monkeypatch.setattr(cli.T, "ask", lambda q, **k: asked.append(q) or "answer")
+    args = ns(title="Given")
+    cli.ask_details(args)
+    assert args.title == "Given" and args.name == "answer" and args.role == "answer"
+    assert len(asked) == 2
+
+
+def test_no_role_is_asked_without_a_name(monkeypatch):
+    monkeypatch.setattr(cli.T, "ask", lambda q, **k: None)
+    args = ns()
+    cli.ask_details(args)
+    assert args.role is None
+
+
+def test_a_video_is_needed_when_not_interactive():
+    with pytest.raises(SystemExit, match="Which video"):
+        cli.main(["-y"])
+
+
+def test_missing_file(tmp_path):
+    with pytest.raises(SystemExit, match="Can't find"):
+        cli.main(["-y", str(tmp_path / "nope.mov")])
+
+
+def test_unknown_format(clip, words_file, tmp_path):
+    with pytest.raises(SystemExit, match="Unknown format 2x2"):
+        cli.main([clip, "-y", "--words", words_file, "--focus", "0.5,0.4", "--formats", "2x2",
+                  "--out", str(tmp_path)])
+
+
+def test_init_needs_a_terminal():
+    with pytest.raises(SystemExit, match="interactive"):
+        cli.main(["init"])
+
+
+def test_several_formats_in_one_run(clip, words_file, tmp_path, capsys):
+    cli.main([clip, "-y", "--words", words_file, "--focus", "0.5,0.4", "--zoom", "off",
+              "--formats", "1x1, 9:16", "--theme", str(tmp_path / "none.json"), "--out", str(tmp_path / "o"),
+              "--slug", "My Clip"])
+    names = sorted(p.name for p in (tmp_path / "o").iterdir())
+    assert names == ["my-clip-1x1.mp4", "my-clip-9x16.mp4", "my-clip-preview.jpg", "my-clip.srt"]
+
+
+def test_module_entry_point_runs_the_cli():
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, "-m", "segue", "--version"], capture_output=True, text=True)
+    assert out.stdout.strip() == f"segue {__version__}"

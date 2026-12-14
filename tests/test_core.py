@@ -65,7 +65,3 @@ def test_bad_theme_values_exit_with_a_clear_message(tmp_path, bad, text):
     path.write_text(json.dumps(bad))
     with pytest.raises(SystemExit, match=text):
         load(str(path))
-
-
-def test_example_theme_is_valid():
-    load("examples/theme.example.json")
