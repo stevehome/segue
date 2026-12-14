@@ -34,3 +34,9 @@ packages = ["segue"]
 
 [tool.setuptools.package-data]
 segue = ["fonts/*"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
