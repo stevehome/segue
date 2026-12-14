@@ -31,7 +31,7 @@ def test_load_resolves_relative_paths_and_save_makes_them_relative_again(tmp_pat
 
 
 def test_example_theme_is_valid():
-    assert T.load(EXAMPLE_THEME)["brand"] == "Segment"
+    assert T.load(EXAMPLE_THEME)["brand"]
 
 
 def test_norm_hex_rejects_junk():

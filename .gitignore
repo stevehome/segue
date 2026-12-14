@@ -9,3 +9,4 @@ segue-theme.json
 *.words.json
 *.words.txt
 .DS_Store
+.coverage
