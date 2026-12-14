@@ -16,6 +16,7 @@ from . import __version__
 from . import render as R
 from . import theme as T
 from . import transcribe as TR
+from .captions import to_srt
 from .framing import find_faces, probe
 
 THEME_FILE = "segue-theme.json"
@@ -64,6 +65,53 @@ def cmd_init(args):
     T.interview(T.load(path), path)
 
 
+def load_theme(args, interactive):
+    path = args.theme or THEME_FILE
+    theme = T.load(path)
+    if not os.path.exists(path) and interactive:
+        theme = T.interview(theme, path)
+    if args.style:
+        theme["captions"]["style"] = args.style
+    if args.zoom:
+        theme["zoom"]["mode"] = args.zoom
+    return theme
+
+
+def ask_details(args):
+    """Fill in title, name and role from the user, for any not given on the command line."""
+    print("\nAbout this video (Enter to skip any):")
+    if args.title is None:
+        args.title = T.ask("Title shown at the start, e.g. 'Three lessons from rolling out AI'", optional=True)
+    if args.name is None:
+        args.name = T.ask("Speaker's name", optional=True)
+    if args.name and args.role is None:
+        args.role = T.ask("Speaker's role and company", optional=True)
+
+
+def clip_range(args, words, length):
+    """Start and end seconds: as given, else tight around the first and last word."""
+    start = args.start if args.start is not None else max(0.0, (words[0]["s"] - 0.35) if words else 0)
+    end = args.end if args.end is not None else min(length, (words[-1]["e"] + 0.9) if words else length)
+    return start, end
+
+
+def speaker_position(args, video, start, end):
+    """(faces, focus): a manual --focus wins, otherwise detect faces."""
+    if args.focus:
+        return [], tuple(float(v) for v in args.focus.split(","))
+    print("Finding the speaker...")
+    faces = find_faces(video, start, end - start)
+    if not faces:
+        print("  no face found, framing the centre (use --focus 0.6,0.4 to choose a spot)")
+    return faces, None
+
+
+def write_srt(path, words, start, end):
+    rel = [dict(w, s=w["s"] - start, e=w["e"] - start) for w in words if start <= w["s"] < end]
+    with open(path, "w") as f:
+        f.write(to_srt(rel))
+
+
 def cmd_make(args):
     need_ffmpeg()
     interactive = sys.stdin.isatty() and not args.yes
@@ -76,36 +124,16 @@ def cmd_make(args):
     video = os.path.abspath(os.path.expanduser(args.video))
     if not os.path.exists(video):
         sys.exit(f"Can't find {video}")
-    theme_path = args.theme or THEME_FILE
-    theme = T.load(theme_path)
-    if not os.path.exists(theme_path) and interactive:
-        theme = T.interview(theme, theme_path)
-    if args.style:
-        theme["captions"]["style"] = args.style
-    if args.zoom:
-        theme["zoom"]["mode"] = args.zoom
-
+    theme = load_theme(args, interactive)
     if interactive:
-        print("\nAbout this video (Enter to skip any):")
-        if args.title is None:
-            args.title = T.ask("Title shown at the start, e.g. 'Three lessons from rolling out AI'", optional=True)
-        if args.name is None:
-            args.name = T.ask("Speaker's name", optional=True)
-        if args.name and args.role is None:
-            args.role = T.ask("Speaker's role and company", optional=True)
+        ask_details(args)
 
     out = args.out or os.path.join(os.path.dirname(video), "segue-out")
     os.makedirs(out, exist_ok=True)
     words = get_words(args, video, out)
     _, _, length = probe(video)
-    start = args.start if args.start is not None else max(0.0, (words[0]["s"] - 0.35) if words else 0)
-    end = args.end if args.end is not None else min(length, (words[-1]["e"] + 0.9) if words else length)
-    focus = tuple(float(v) for v in args.focus.split(",")) if args.focus else None
-    print("Finding the speaker...")
-    faces = [] if focus else find_faces(video, start, end - start)
-    faces = [(t, cx, cy, s) for t, cx, cy, s in faces]
-    if not faces and not focus:
-        print("  no face found, framing the centre (use --focus 0.6,0.4 to choose a spot)")
+    start, end = clip_range(args, words, length)
+    faces, focus = speaker_position(args, video, start, end)
     base = slugify(args.slug or os.path.splitext(os.path.basename(video))[0])
     made = []
     for fmt in args.formats.split(","):
@@ -117,10 +145,8 @@ def cmd_make(args):
                  faces=faces, focus=focus)
         made.append(path)
     sheet = R.contact_sheet(made[0], os.path.join(out, f"{base}-preview.jpg"))
-    from .captions import to_srt
     srt = os.path.join(out, f"{base}.srt")
-    rel = [dict(w, s=w["s"] - start, e=w["e"] - start) for w in words if start <= w["s"] < end]
-    open(srt, "w").write(to_srt(rel))
+    write_srt(srt, words, start, end)
     print("\nDone:")
     for p in made + [sheet, srt]:
         print("  " + p)
