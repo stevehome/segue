@@ -1,6 +1,10 @@
+import json
+
+import pytest
+
 from segue.captions import build_ass, chunk, readable, to_srt, wrap
 from segue.framing import Framer, plan_shots
-from segue.theme import DEFAULT, merge, norm_hex
+from segue.theme import DEFAULT, load, merge, norm_hex
 
 
 def words(text, step=0.3):
@@ -47,3 +51,21 @@ def test_framer_stays_inside_source():
 def test_colours():
     assert norm_hex("7c5cff") == "#7C5CFF"
     assert readable("#111111") != "#111111"
+
+
+@pytest.mark.parametrize("bad, text", [
+    ({"colors": {"accent": "red"}}, "colors.accent"),
+    ({"captions": {"style": "neon"}}, "captions.style"),
+    ({"zoom": {"mode": "wobble"}}, "zoom.mode"),
+    ({"logo_corner": "middle"}, "logo_corner"),
+    ({"captions": {"position": "low"}}, "captions.position"),
+])
+def test_bad_theme_values_exit_with_a_clear_message(tmp_path, bad, text):
+    path = tmp_path / "theme.json"
+    path.write_text(json.dumps(bad))
+    with pytest.raises(SystemExit, match=text):
+        load(str(path))
+
+
+def test_example_theme_is_valid():
+    load("examples/theme.example.json")

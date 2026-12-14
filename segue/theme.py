@@ -32,11 +32,34 @@ def merge(base, extra):
     return out
 
 
+CHOICES = {
+    ("captions", "style"): ("clean", "highlight", "box"),
+    ("zoom", "mode"): ("punch", "smooth", "off"),
+}
+CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+
+
+def validate(t, path):
+    """Exit with a clear message if a hand-edited theme has a value the renderer can't use."""
+    for key in ("accent", "dark", "text"):
+        if not HEX.match(t["colors"][key]):
+            sys.exit(f"{path}: colors.{key} must be a hex colour like #7C5CFF, not {t['colors'][key]!r}")
+    for (group, key), allowed in CHOICES.items():
+        if t[group][key] not in allowed:
+            sys.exit(f"{path}: {group}.{key} must be one of {', '.join(allowed)}, not {t[group][key]!r}")
+    if t["logo_corner"] not in CORNERS:
+        sys.exit(f"{path}: logo_corner must be one of {', '.join(CORNERS)}, not {t['logo_corner']!r}")
+    pos = t["captions"]["position"]
+    if pos != "auto" and not isinstance(pos, (int, float)):
+        sys.exit(f"{path}: captions.position must be \"auto\" or a number like 0.75, not {pos!r}")
+
+
 def load(path):
     if not path or not os.path.exists(path):
         return merge(DEFAULT, {})
     raw = json.load(open(path))
     t = merge(DEFAULT, raw)
+    validate(t, path)
     root = os.path.dirname(os.path.abspath(path))
     for k in ("logo", "logo_end", "font"):
         if t.get(k) and not os.path.isabs(t[k]):

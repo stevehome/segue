@@ -110,7 +110,9 @@ preview and offer tweaks in plain English ("bigger subtitles", "calmer zooms").
 {
   "brand": "Segment",
   "logo": "segment-logo.png",
+  "logo_end": null,
   "logo_white": false,
+  "logo_corner": "top-left",
   "colors": { "accent": "#F6D764", "dark": "#070B0A", "text": "#FFFFFF" },
   "font": "fonts/SpaceGrotesk-Bold.ttf",
   "captions": { "style": "highlight", "position": "auto", "size": 1.0, "uppercase": false },
@@ -121,17 +123,23 @@ preview and offer tweaks in plain English ("bigger subtitles", "calmer zooms").
 
 | Setting | What it does |
 | --- | --- |
+| `brand` | Your brand or event name. Shown on the end card when there is no logo. |
 | `logo` | PNG/JPG/WebP shown in the corner and on the end card. Transparent PNG looks best. |
 | `logo_white` | Recolours the logo white so a dark logo still shows on footage. |
 | `logo_end` | A different logo for the end card, if you have one. |
+| `logo_corner` | `top-left`, `top-right`, `bottom-left` or `bottom-right`. |
 | `colors.accent` | Highlighted words, title blocks, role tag and end card link. |
+| `colors.text` | Subtitle text colour. White by default. |
 | `colors.dark` | End card and name tag background. |
 | `font` | Path to your brand's `.ttf` or `.otf`. Leave `null` for the bundled Inter. |
 | `captions.style` | `clean`, `highlight` or `box`. |
 | `captions.position` | `auto` keeps subtitles clear of app buttons, or a number like `0.75` (fraction of the height). |
 | `captions.size` | `1.15` for bigger subtitles, `0.9` for smaller. |
+| `captions.uppercase` | `true` for ALL CAPS subtitles. |
 | `zoom.mode` | `punch` (quick cuts in and out), `smooth` (eased) or `off` (reframing only). |
 | `zoom.strength` | How tight the punch-in is. `1.2` is 20% closer. |
+| `end_card.headline` | The line under the logo, e.g. "Join us at the next one". |
+| `end_card.cta` | A link or call to action, shown in your accent colour. |
 | `end_card.seconds` | `0` for no end card. |
 
 ## Options
