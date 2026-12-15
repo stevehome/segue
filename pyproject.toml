@@ -18,7 +18,7 @@ classifiers = [
 ]
 dependencies = [
   "numpy",
-  "opencv-python-headless>=4.8",
+  "opencv-python-headless>=4.8,<5",
   "pillow",
   "sherpa-onnx",
 ]
