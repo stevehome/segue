@@ -1,4 +1,5 @@
 import argparse
+import os
 
 import pytest
 
@@ -19,7 +20,7 @@ def test_slugify():
 
 
 def test_words_path_sits_in_the_output_folder():
-    assert cli.words_path("/a/b/My Talk.mov", "/out") == "/out/my-talk.words.json"
+    assert cli.words_path("/a/b/My Talk.mov", "/out") == os.path.join("/out", "my-talk.words.json")
 
 
 def test_version(capsys):
@@ -152,8 +153,8 @@ def test_brand_is_found_by_name_in_the_first_folder_that_has_it(tmp_path, monkey
         (tmp_path / d).mkdir()
         (tmp_path / d / "acme.json").write_text("{}")
     (tmp_path / "examples" / "other.json").write_text("{}")
-    assert cli.find_brand("acme") == "themes/acme.json"
-    assert cli.find_brand("other") == "examples/other.json"
+    assert cli.find_brand("acme") == os.path.join("themes", "acme.json")
+    assert cli.find_brand("other") == os.path.join("examples", "other.json")
 
 
 def test_unknown_brand_says_where_it_looked(tmp_path, monkeypatch):
