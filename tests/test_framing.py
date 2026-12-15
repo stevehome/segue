@@ -75,23 +75,24 @@ def offline(monkeypatch, tmp_path, write=None):
     monkeypatch.setattr("urllib.request.urlretrieve", retrieve)
 
 
-@pytest.mark.skipif(not hasattr(cv2, "CascadeClassifier"), reason="this OpenCV build has no Haar cascades")
-def test_offline_falls_back_to_the_haar_detector(tmp_path, monkeypatch):
+def test_offline_falls_back_to_the_haar_detector_and_says_so(tmp_path, monkeypatch, capsys):
     offline(monkeypatch, tmp_path)
     detect = F._detector(480, 270)
     assert detect(np.zeros((270, 480, 3), np.uint8)) == []
+    assert "couldn't get the face model (offline); using OpenCV's basic face finder" in capsys.readouterr().err
 
 
-def test_offline_with_no_haar_there_is_no_detector(tmp_path, monkeypatch):
+def test_a_corrupt_model_download_is_not_used_and_says_so(tmp_path, monkeypatch, capsys):
+    offline(monkeypatch, tmp_path, write=b"junk")
+    assert F._detector(480, 270) is not None
+    assert "failed its checksum" in capsys.readouterr().err
+
+
+def test_with_no_face_finder_at_all_it_says_so(tmp_path, monkeypatch, capsys):
     offline(monkeypatch, tmp_path)
     monkeypatch.delattr(cv2, "CascadeClassifier", raising=False)
     assert F._detector(480, 270) is None
-
-
-def test_a_corrupt_model_download_is_not_used(tmp_path, monkeypatch):
-    offline(monkeypatch, tmp_path, write=b"junk")
-    monkeypatch.delattr(cv2, "CascadeClassifier", raising=False)
-    assert F._detector(480, 270) is None
+    assert "no face finder" in capsys.readouterr().err
 
 
 def test_sharpness_prefers_detail_over_blur():

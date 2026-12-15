@@ -7,6 +7,7 @@
    clip becomes a well-framed 4:5 or 9:16 video, and the punch-ins land on the face.
 """
 import subprocess
+import sys
 
 import numpy as np
 
@@ -31,6 +32,10 @@ YUNET_URL = ("https://github.com/opencv/opencv_zoo/raw/main/models/face_detectio
 YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 
 
+def _note(why):
+    print(f"  Note: {why}; using OpenCV's basic face finder, which is less accurate.", file=sys.stderr)
+
+
 def _detector(w, h):
     """YuNet (accurate, small, MIT) when it can be fetched; OpenCV's Haar cascade otherwise."""
     import os
@@ -51,8 +56,9 @@ def _detector(w, h):
                     faces = yn.detect(f)[1]
                     return [] if faces is None else [tuple(r[:4]) for r in faces]
                 return yunet
-        except Exception:  # noqa: BLE001  offline or blocked: fall back
-            pass
+            _note("the downloaded face model failed its checksum")
+        except Exception as e:  # noqa: BLE001  offline or blocked: fall back
+            _note(f"couldn't get the face model ({e})")
     if hasattr(cv2, "CascadeClassifier"):
         casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
         mn = max(24, h // 14)
@@ -61,6 +67,7 @@ def _detector(w, h):
             g = cv2.equalizeHist(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY))
             return [tuple(r) for r in casc.detectMultiScale(g, 1.1, 6, minSize=(mn, mn))]
         return haar
+    print("  Note: this OpenCV has no face finder, so faces can't be tracked.", file=sys.stderr)
     return None
 
 
