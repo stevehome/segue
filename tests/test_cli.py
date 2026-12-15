@@ -11,7 +11,7 @@ from conftest import WORDS
 def ns(**kw):
     base = dict(words=None, retranscribe=False, fix=None, backend="auto", lang=None, out=None, video=None,
                 start=None, end=None, focus=None, style=None, zoom=None, theme=None, title=None, name=None,
-                role=None, brand=None)
+                role=None, brand=None, verbose=False)
     return argparse.Namespace(**{**base, **kw})
 
 

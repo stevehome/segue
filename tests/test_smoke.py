@@ -28,6 +28,12 @@ def test_encoder_failure_exits_cleanly_and_removes_temp_files(clip, tmp_path):
     before = set(glob.glob(os.path.join(tempfile.gettempdir(), "segue-*")))
     locked = tmp_path / "locked"
     locked.mkdir(mode=0o555)
-    with pytest.raises(SystemExit, match="ffmpeg failed"):
+    with pytest.raises(SystemExit, match="(?s)ffmpeg failed while encoding:.*Permission denied"):
         render(clip, str(locked / "out.mp4"), merge(DEFAULT, {}), WORDS, focus=(0.5, 0.4), quiet=True)
     assert set(glob.glob(os.path.join(tempfile.gettempdir(), "segue-*"))) == before
+
+
+def test_verbose_prints_ffmpegs_own_log(clip, tmp_path, capsys):
+    render(clip, str(tmp_path / "o.mp4"), merge(DEFAULT, {"zoom": {"mode": "off"}}), WORDS,
+           focus=(0.5, 0.4), quiet=True, verbose=True)
+    assert "libx264" in capsys.readouterr().err

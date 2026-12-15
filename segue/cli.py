@@ -167,7 +167,7 @@ def cmd_make(args):
             sys.exit(f"Unknown format {fmt}. Choose from {', '.join(R.FORMATS)}")
         path = os.path.join(out, f"{base}-{fmt}.mp4")
         R.render(video, path, theme, words, fmt, start, end, args.title, args.name, args.role,
-                 faces=faces, focus=focus)
+                 faces=faces, focus=focus, verbose=args.verbose)
         made.append(path)
     sheet = R.contact_sheet(made[0], os.path.join(out, f"{base}-preview.jpg"))
     srt = os.path.join(out, f"{base}.srt")
@@ -212,6 +212,7 @@ def main(argv=None):
     m.add_argument("--focus", help="frame this point instead of tracking faces: x,y as fractions, e.g. 0.6,0.4")
     m.add_argument("--slug", help="base name for output files")
     m.add_argument("--retranscribe", action="store_true", help="ignore a saved transcript")
+    m.add_argument("--verbose", action="store_true", help="show everything ffmpeg says")
     m.add_argument("-y", "--yes", action="store_true", help="never ask questions (for scripts and Claude)")
     m.set_defaults(fn=cmd_make)
     i = sub.add_parser("init", help="set up your brand theme")

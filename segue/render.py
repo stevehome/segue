@@ -50,7 +50,7 @@ def render(*args, **kwargs):
 
 
 def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title=None, name=None,
-            role=None, faces=(), focus=None, quiet=False, *, tmp):
+            role=None, faces=(), focus=None, quiet=False, verbose=False, *, tmp):
     W, H = FORMATS[fmt]
     sw, sh, length = probe(video)
     end = min(end or length, length)
@@ -127,14 +127,16 @@ def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title
     else:
         fc += ["[talk]null[v]", "[a0]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]"]
     os.makedirs(os.path.dirname(os.path.abspath(out_file)), exist_ok=True)
+    log = open(os.path.join(tmp, "ffmpeg.log"), "w+", encoding="utf-8", errors="replace")
+    level = "info" if verbose else "error"
     enc = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
+        ["ffmpeg", "-v", level, "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
          "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-profile:v", "high",
-         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_file], stdin=subprocess.PIPE)
+         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_file], stdin=subprocess.PIPE, stderr=log)
     dec = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
+        ["ffmpeg", "-v", level, "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
          "-vf", f"fps={FPS},scale={dw}:{dh}:flags=bicubic", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
-        stdout=subprocess.PIPE)
+        stdout=subprocess.PIPE, stderr=log)
 
     import cv2
     total, size, frame = round(dur * FPS), dw * dh * 3, None
@@ -156,8 +158,15 @@ def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title
     finally:
         dec.kill()
         dec.communicate()
-    if enc.wait() != 0:
-        sys.exit("ffmpeg failed while encoding")
+    failed = enc.wait() != 0
+    log.seek(0)
+    text = log.read().strip()
+    log.close()
+    if failed:
+        # The first lines hold the cause; later ones are the decoder complaining about the dead pipe.
+        sys.exit("ffmpeg failed while encoding:\n" + "\n".join(text.splitlines()[:8]))
+    if verbose and text:
+        print(text, file=sys.stderr)
     if not quiet:
         print(f"\r  {fmt}: done   ", file=sys.stderr)
     return out_file
