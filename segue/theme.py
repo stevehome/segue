@@ -57,7 +57,8 @@ def validate(t, path):
 def load(path):
     if not path or not os.path.exists(path):
         return merge(DEFAULT, {})
-    raw = json.load(open(path))
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
     t = merge(DEFAULT, raw)
     validate(t, path)
     root = os.path.dirname(os.path.abspath(path))
@@ -73,7 +74,8 @@ def save(theme, path):
     for k in ("logo", "logo_end", "font"):
         if out.get(k) and os.path.isabs(out[k]) and out[k].startswith(root + os.sep):
             out[k] = os.path.relpath(out[k], root)
-    json.dump(out, open(path, "w"), indent=2)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
     return path
 
 

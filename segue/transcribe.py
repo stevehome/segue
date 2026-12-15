@@ -161,7 +161,9 @@ def apply_fixes(words, fixes):
 
 
 def save(words, path):
-    json.dump(words, open(path, "w"), indent=1)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(words, f, indent=1, ensure_ascii=False)
     txt = os.path.splitext(path)[0] + ".txt"
-    open(txt, "w").write(" ".join(w["w"] for w in words) + "\n")
+    with open(txt, "w", encoding="utf-8") as f:
+        f.write(" ".join(w["w"] for w in words) + "\n")
     return path

@@ -18,7 +18,7 @@ DISSOLVE = 0.7
 
 def has_audio(video):
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
-                          "stream=index", "-of", "csv=p=0", video], capture_output=True, text=True).stdout
+                          "stream=index", "-of", "csv=p=0", video], capture_output=True, encoding="utf-8", errors="replace").stdout
     return bool(out.strip())
 
 
@@ -78,7 +78,8 @@ def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title
         from PIL import ImageFont
         font_name = ImageFont.truetype(theme["font"], 20).getname()[0]
         fonts_dir = os.path.dirname(os.path.abspath(theme["font"]))
-    open(ass, "w").write(build_ass(rel, W, H, theme, dur, font_name))
+    with open(ass, "w", encoding="utf-8") as f:
+        f.write(build_ass(rel, W, H, theme, dur, font_name))
     bug = cards.logo_bug(theme, W, H, os.path.join(tmp, "bug.png"))
     ec = float(theme.get("end_card", {}).get("seconds", 3.0) or 0)
     has_card = ec > 0 and (theme.get("logo") or theme.get("brand") or theme["end_card"].get("cta"))

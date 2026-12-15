@@ -114,3 +114,10 @@ def test_parakeet_tokens_become_timed_words(clip, tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "sherpa_onnx", fake)
     words = TR.parakeet(clip, model_dir=str(tmp_path))
     assert words == [{"w": "Hello", "s": 0.1, "e": 0.5}, {"w": "world.", "s": 0.5, "e": 0.88}]
+
+
+def test_saved_files_keep_accents_readable(tmp_path):
+    path = str(tmp_path / "talk.words.json")
+    TR.save([w("Café"), w("déjà.")], path)
+    assert "Café" in open(path, encoding="utf-8").read()
+    assert (tmp_path / "talk.words.txt").read_text(encoding="utf-8") == "Café déjà.\n"

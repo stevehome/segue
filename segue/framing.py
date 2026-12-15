@@ -15,7 +15,8 @@ def probe(video):
     import json
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                           "stream=width,height:stream_side_data=rotation:format=duration",
-                          "-of", "json", video], capture_output=True, text=True, check=True).stdout
+                          "-of", "json", video], capture_output=True, encoding="utf-8", errors="replace",
+                         check=True).stdout
     j = json.loads(out)
     s = j["streams"][0]
     w, h = s["width"], s["height"]
@@ -99,7 +100,7 @@ def scene_cuts(video, start, dur, threshold=0.35):
     import re
     log = subprocess.run(["ffmpeg", "-hide_banner", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
                           "-vf", f"scale=320:-2,select='gt(scene,{threshold})',showinfo", "-an", "-f", "null", "-"],
-                         capture_output=True, text=True).stderr
+                         capture_output=True, encoding="utf-8", errors="replace").stderr
     return [float(t) for t in re.findall(r"pts_time:([\d.]+)", log)]
 
 

@@ -40,7 +40,8 @@ def get_words(args, video, out):
     path = args.words or words_path(video, out)
     if os.path.exists(path) and not getattr(args, "retranscribe", False):
         print(f"Using transcript {path}")
-        words = json.load(open(path))
+        with open(path, encoding="utf-8") as f:
+            words = json.load(f)
     else:
         print("Transcribing...")
         words = TR.transcribe(video, args.backend, lang=args.lang)
@@ -119,7 +120,7 @@ def speaker_position(args, video, start, end):
 
 def write_srt(path, words, start, end):
     rel = [dict(w, s=w["s"] - start, e=w["e"] - start) for w in words if start <= w["s"] < end]
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(to_srt(rel))
 
 
