@@ -1,3 +1,5 @@
+import re
+
 import cv2
 import numpy as np
 import pytest
@@ -100,3 +102,8 @@ def test_sharpness_prefers_detail_over_blur():
     sharp = rng.integers(0, 255, (60, 60, 3), dtype=np.uint8)
     assert F._sharpness(sharp, (0, 0, 60, 60)) > F._sharpness(np.full((60, 60, 3), 128, np.uint8), (0, 0, 60, 60))
     assert F._sharpness(sharp, (100, 100, 10, 10)) == 0.0
+
+
+def test_the_face_model_url_is_pinned_to_a_commit():
+    assert "/raw/main/" not in F.YUNET_URL
+    assert re.search(r"/raw/[0-9a-f]{40}/", F.YUNET_URL)
