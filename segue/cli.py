@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 from . import __version__
@@ -26,6 +27,17 @@ BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 def need_ffmpeg():
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         sys.exit("segue needs ffmpeg. On a Mac: brew install ffmpeg   Windows: winget install ffmpeg")
+
+
+def need_subtitles():
+    """Some ffmpeg builds (e.g. Homebrew's plain `ffmpeg`) can't draw subtitles: say so up front."""
+    filters = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True,
+                             encoding="utf-8", errors="replace").stdout
+    if not re.search(r"^\s*\S+\s+ass\s+\S+->\S+", filters, re.M):
+        sys.exit("Your ffmpeg was built without libass, so it can't draw subtitles.\n"
+                 "  Mac:     brew install ffmpeg-full, then: export PATH=\"$(brew --prefix ffmpeg-full)/bin:$PATH\"\n"
+                 "  Windows: winget install Gyan.FFmpeg   (the full build)\n"
+                 "  Linux:   sudo apt install ffmpeg")
 
 
 def slugify(s):
@@ -126,6 +138,7 @@ def write_srt(path, words, start, end):
 
 def cmd_make(args):
     need_ffmpeg()
+    need_subtitles()
     interactive = sys.stdin.isatty() and not args.yes
     if not args.video:
         if not interactive:

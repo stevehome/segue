@@ -1,5 +1,6 @@
 import argparse
 import os
+import sys
 
 import pytest
 
@@ -175,3 +176,25 @@ def test_theme_and_brand_cannot_be_combined(clip):
     with pytest.raises(SystemExit) as e:
         cli.main([clip, "--theme", "a.json", "--brand", "b"])
     assert e.value.code == 2
+
+
+def fake_filters(monkeypatch, text):
+    monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: argparse.Namespace(stdout=text))
+
+
+def test_an_ffmpeg_without_libass_is_explained_up_front(monkeypatch):
+    fake_filters(monkeypatch, " ... scale             V->V       Scale the input video.\n")
+    with pytest.raises(SystemExit, match="(?s)without libass.*ffmpeg-full"):
+        cli.need_subtitles()
+
+
+def test_an_ffmpeg_with_the_ass_filter_is_accepted(monkeypatch):
+    fake_filters(monkeypatch, " ... ass               V->V       Render ASS subtitles.\n ... subtitles  V->V  x\n")
+    cli.need_subtitles()
+
+
+def test_make_stops_before_transcribing_when_subtitles_are_impossible(clip, monkeypatch):
+    monkeypatch.setattr(cli, "need_subtitles", lambda: sys.exit("no libass"))
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: pytest.fail("should have stopped first"))
+    with pytest.raises(SystemExit, match="no libass"):
+        cli.main([clip, "-y"])

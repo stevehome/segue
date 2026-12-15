@@ -22,10 +22,13 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
-            macOS) brew install ffmpeg ;;
+            macOS) brew install ffmpeg-full && echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH" ;;
             Windows) choco install ffmpeg -y ;;
           esac
       - run: ffmpeg -version
+      - name: ffmpeg can draw subtitles (libass)
+        shell: bash
+        run: ffmpeg -hide_banner -filters | grep -E "^ *\S+ +ass +"
       - run: pip install uv
       - run: uv sync
       - run: uv run pytest -q
