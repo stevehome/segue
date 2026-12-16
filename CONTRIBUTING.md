@@ -6,11 +6,12 @@ Thanks for helping! segue is meant to stay small, readable and useful to non-dev
 
 ```bash
 git clone https://github.com/SophieLucassen/segue && cd segue
-python -m venv .venv && source .venv/bin/activate
-pip install -e . pytest
-pytest
-segue path/to/any-talk.mov --theme examples/theme.example.json -y
+uv sync                       # installs segue and the test tools
+uv run pytest                 # run from this folder (the project root)
+uv run segue path/to/any-talk.mov --theme examples/theme.example.json -y
 ```
+
+The tests make their own tiny test videos with segue's bundled ffmpeg, so nothing else is needed.
 
 ## Where things live
 

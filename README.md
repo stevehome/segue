@@ -55,10 +55,10 @@ a six-week AI festival, then cleaned up and opened up for everyone.
 
 ## Quick start
 
-You need Python 3.10+ and ffmpeg. On a Mac:
+You need Python 3.10+. ffmpeg comes with segue, so there is nothing else to install. On a Mac:
 
 ```bash
-brew install ffmpeg pipx
+brew install pipx
 pipx install git+https://github.com/SophieLucassen/segue
 segue talk.mov
 ```
@@ -67,8 +67,21 @@ That's it. The first run asks for your brand details and saves them; after that 
 the video (title, speaker name and role). The first transcription downloads a speech model once
 (about 640 MB).
 
-Windows: `winget install ffmpeg`, then `pip install git+https://github.com/SophieLucassen/segue`.
-Linux: `sudo apt install ffmpeg`, then the same `pip install`.
+Windows and Linux: `pip install git+https://github.com/SophieLucassen/segue`, then the same
+`segue talk.mov`.
+
+The video can be anywhere: give its path, and the results go in a `segue-out` folder next to it
+(or wherever `--out` says).
+
+### Check your setup
+
+```bash
+segue doctor    # checks ffmpeg, subtitles and the face finder, and says how to fix anything missing
+segue setup     # downloads the face and speech models now (about 640 MB), instead of on first use
+```
+
+To use your own ffmpeg instead of the bundled one, set `SEGUE_FFMPEG` to its path. It needs the
+`ass` filter (libass) to draw subtitles; `segue doctor` tells you if it doesn't have it.
 
 Want to see a finished theme first? [`examples/theme.example.json`](examples/theme.example.json) is
 the one used for the screenshots on this page:
@@ -164,7 +177,13 @@ segue VIDEO [options]
 
 segue init               set up or change your brand
 segue transcribe VIDEO   transcript only, to check names before rendering
+segue doctor             check that everything segue needs is installed
+segue setup [-y]         download the face and speech models now
 ```
+
+Without `-y`, segue asks for the title, speaker name and role if you didn't give them. With `-y`,
+or when it isn't running in a terminal (scripts, Claude), it doesn't ask and says which of
+`--title`, `--name` and `--role` were left out.
 
 The transcript is saved as `segue-out/<video>.words.json`. Fix any word there and run again; it
 won't re-transcribe.
@@ -243,7 +262,8 @@ If Segue saved you an afternoon, a ⭐ really helps other people find it.
 - Example theme typeface: [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (SIL Open Font Licence).
 - Screenshot photos: [Unsplash](https://unsplash.com) (Unsplash Licence). The people in them are
   not affiliated with this project.
-- Rendering: [ffmpeg](https://ffmpeg.org/) with libass.
+- Rendering: [ffmpeg](https://ffmpeg.org/) with libass, supplied by
+  [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) (its builds are GPL-licensed).
 
 ## Who made this
 
