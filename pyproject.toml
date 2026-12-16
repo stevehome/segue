@@ -17,6 +17,7 @@ classifiers = [
   "Environment :: Console",
 ]
 dependencies = [
+  "imageio-ffmpeg>=0.8.2",
   "numpy",
   "opencv-python-headless>=4.8,<5",
   "pillow",

@@ -48,7 +48,9 @@ def test_models_not_yet_downloaded_is_not_a_failure(monkeypatch, capsys):
     assert "[todo] Speech model" in capsys.readouterr().out
 
 
-def test_no_ffmpeg_on_path_is_reported(monkeypatch):
+def test_no_ffmpeg_anywhere_is_reported(monkeypatch):
+    monkeypatch.delenv("SEGUE_FFMPEG", raising=False)
+    monkeypatch.setattr(FF, "bundled", lambda: None)
     monkeypatch.setattr(FF.shutil, "which", lambda name: None)
     assert doctor.check_ffmpeg()[0] is False
     assert doctor.check_subtitles()[0] is False

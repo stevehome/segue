@@ -17,18 +17,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install ffmpeg
-        shell: bash
-        run: |
-          case "$RUNNER_OS" in
-            Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
-            macOS) brew install ffmpeg-full && echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH" ;;
-            Windows) choco install ffmpeg -y ;;
-          esac
-      - run: ffmpeg -version
-      - name: ffmpeg can draw subtitles (libass)
-        shell: bash
-        run: ffmpeg -hide_banner -filters | grep -E "^ *\S+ +ass +"
       - run: pip install uv
       - run: uv sync
       - run: uv run pytest -q
+      - name: segue uses its bundled ffmpeg and passes its own health check
+        run: |
+          uv run python -c "from segue import ffmpeg; print(ffmpeg.exe()); assert 'imageio_ffmpeg' in ffmpeg.exe()"
+          uv run segue doctor

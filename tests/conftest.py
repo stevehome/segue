@@ -1,10 +1,11 @@
-"""Shared fixtures: tiny synthetic clips made with ffmpeg (skipped when ffmpeg is missing)."""
+"""Shared fixtures: tiny synthetic clips made with segue's own ffmpeg (skipped when there is none)."""
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from segue import ffmpeg as FF
 
 EXAMPLE_THEME = str(Path(__file__).parent.parent / "examples" / "theme.example.json")
 WORDS = [{"w": "Hello", "s": 0.2, "e": 0.5}, {"w": "there.", "s": 0.6, "e": 1.0},
@@ -12,10 +13,10 @@ WORDS = [{"w": "Hello", "s": 0.2, "e": 0.5}, {"w": "there.", "s": 0.6, "e": 1.0}
 
 
 def _ffmpeg(path, *args):
-    if not shutil.which("ffmpeg"):
+    if not FF.found():
         # On CI a missing ffmpeg is a broken setup, not a reason to skip the render tests.
         (pytest.fail if os.environ.get("CI") else pytest.skip)("needs ffmpeg")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *args, "-pix_fmt", "yuv420p", str(path)], check=True)
+    subprocess.run([FF.exe(), "-v", "error", "-y", *args, "-pix_fmt", "yuv420p", str(path)], check=True)
     return str(path)
 
 

@@ -113,7 +113,7 @@ def test_the_face_model_url_is_pinned_to_a_commit():
 @pytest.mark.parametrize("degrees, size", [(90, (360, 640)), (-90, (360, 640)), (180, (640, 360))])
 def test_rotation_swaps_width_and_height(clip, tmp_path, degrees, size):
     rotated = str(tmp_path / "rotated.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-display_rotation", str(degrees), "-i", clip, "-c", "copy", rotated],
+    subprocess.run([F.FF.exe(), "-v", "error", "-display_rotation", str(degrees), "-i", clip, "-c", "copy", rotated],
                    check=True)
     assert F.probe(rotated)[:2] == size
 

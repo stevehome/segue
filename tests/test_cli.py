@@ -32,6 +32,8 @@ def test_version(capsys):
 
 
 def test_ffmpeg_is_required(monkeypatch):
+    monkeypatch.delenv("SEGUE_FFMPEG", raising=False)
+    monkeypatch.setattr(FF, "bundled", lambda: None)
     monkeypatch.setattr(FF.shutil, "which", lambda _: None)
     with pytest.raises(SystemExit, match="needs ffmpeg"):
         cli.need_ffmpeg()
