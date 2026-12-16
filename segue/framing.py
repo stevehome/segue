@@ -38,24 +38,29 @@ def yunet_path():
     return os.path.join(os.path.expanduser("~"), ".cache", "segue", "face_detection_yunet.onnx")
 
 
+def fetch_face_model():
+    """Make sure the YuNet file is cached and matches its checksum; False if it doesn't."""
+    import urllib.request
+
+    from .transcribe import sha256_file
+    path = yunet_path()
+    if not os.path.exists(path) or sha256_file(path) != YUNET_SHA256:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        urllib.request.urlretrieve(YUNET_URL, path)  # noqa: S310  # nosec B310: fixed https URL, checked below
+    return sha256_file(path) == YUNET_SHA256
+
+
 def _note(why):
     print(f"  Note: {why}; using OpenCV's basic face finder, which is less accurate.", file=sys.stderr)
 
 
 def _detector(w, h):
     """YuNet (accurate, small, MIT) when it can be fetched; OpenCV's Haar cascade otherwise."""
-    import urllib.request
-
     import cv2
-    path = yunet_path()
     if hasattr(cv2, "FaceDetectorYN"):
         try:
-            from .transcribe import sha256_file
-            if not os.path.exists(path) or sha256_file(path) != YUNET_SHA256:
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                urllib.request.urlretrieve(YUNET_URL, path)  # noqa: S310  # nosec B310: fixed https URL, checked below
-            if sha256_file(path) == YUNET_SHA256:
-                yn = cv2.FaceDetectorYN.create(path, "", (w, h), 0.7)
+            if fetch_face_model():
+                yn = cv2.FaceDetectorYN.create(yunet_path(), "", (w, h), 0.7)
 
                 def yunet(f):
                     faces = yn.detect(f)[1]

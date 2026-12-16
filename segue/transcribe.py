@@ -85,12 +85,18 @@ def _chunks(audio, target=20.0, window=4.0):
     return list(zip(cuts[:-1], cuts[1:]))
 
 
-def parakeet(video, start=0.0, end=None, model_dir=None):
-    import sherpa_onnx
-
+def fetch_speech_model(model_dir=None):
+    """Download and unpack the Parakeet model unless it is already cached; returns its folder."""
     model_dir = model_dir or os.path.join(CACHE, PARAKEET)
     if not os.path.exists(os.path.join(model_dir, "tokens.txt")):
         _download(PARAKEET_URL, os.path.dirname(model_dir))
+    return model_dir
+
+
+def parakeet(video, start=0.0, end=None, model_dir=None):
+    import sherpa_onnx
+
+    model_dir = fetch_speech_model(model_dir)
     rec = sherpa_onnx.OfflineRecognizer.from_transducer(
         encoder=os.path.join(model_dir, "encoder.int8.onnx"),
         decoder=os.path.join(model_dir, "decoder.int8.onnx"),

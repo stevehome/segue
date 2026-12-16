@@ -5,6 +5,7 @@
   segue init                  set up or change your brand theme
   segue transcribe talk.mov   just the transcript, to check names and spellings first
   segue doctor                check that everything segue needs is installed
+  segue setup                 download the models now, so the first video doesn't wait
 """
 import argparse
 import json
@@ -15,6 +16,7 @@ import sys
 
 from . import __version__
 from . import doctor as D
+from . import setup as S
 from . import render as R
 from . import theme as T
 from . import transcribe as TR
@@ -185,7 +187,7 @@ def cmd_make(args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmds = {"make", "init", "transcribe", "doctor"}
+    cmds = {"make", "init", "transcribe", "doctor", "setup"}
     if not argv or (argv[0] not in cmds and argv[0] not in ("-h", "--help", "--version")):
         argv = ["make"] + argv
     ap = argparse.ArgumentParser(prog="segue", description=__doc__,
@@ -230,6 +232,9 @@ def main(argv=None):
     t.set_defaults(fn=cmd_transcribe)
     d = sub.add_parser("doctor", help="check that everything segue needs is installed")
     d.set_defaults(fn=lambda args: D.run())
+    u = sub.add_parser("setup", help="download the face and speech models now")
+    u.add_argument("-y", "--yes", action="store_true", help="don't ask first")
+    u.set_defaults(fn=lambda args: S.run(args.yes))
     args = ap.parse_args(argv)
     args.fn(args)
 
