@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from segue import cli, __version__
+from segue import cli, doctor, __version__
 from conftest import WORDS
 
 
@@ -179,7 +179,7 @@ def test_theme_and_brand_cannot_be_combined(clip):
 
 
 def fake_filters(monkeypatch, text):
-    monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: argparse.Namespace(stdout=text))
+    monkeypatch.setattr(doctor.subprocess, "run", lambda *a, **k: argparse.Namespace(stdout=text))
 
 
 def test_an_ffmpeg_without_libass_is_explained_up_front(monkeypatch):

@@ -6,6 +6,7 @@
 3. Each shot is centred on the speaker's face for that shot, so a landscape
    clip becomes a well-framed 4:5 or 9:16 video, and the punch-ins land on the face.
 """
+import os
 import subprocess
 import sys
 
@@ -33,17 +34,20 @@ YUNET_URL = ("https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656
 YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 
 
+def yunet_path():
+    return os.path.join(os.path.expanduser("~"), ".cache", "segue", "face_detection_yunet.onnx")
+
+
 def _note(why):
     print(f"  Note: {why}; using OpenCV's basic face finder, which is less accurate.", file=sys.stderr)
 
 
 def _detector(w, h):
     """YuNet (accurate, small, MIT) when it can be fetched; OpenCV's Haar cascade otherwise."""
-    import os
     import urllib.request
 
     import cv2
-    path = os.path.join(os.path.expanduser("~"), ".cache", "segue", "face_detection_yunet.onnx")
+    path = yunet_path()
     if hasattr(cv2, "FaceDetectorYN"):
         try:
             from .transcribe import sha256_file

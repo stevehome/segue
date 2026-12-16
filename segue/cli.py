@@ -4,16 +4,17 @@
   segue talk.mov              make a video (asks only for what's missing)
   segue init                  set up or change your brand theme
   segue transcribe talk.mov   just the transcript, to check names and spellings first
+  segue doctor                check that everything segue needs is installed
 """
 import argparse
 import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 
 from . import __version__
+from . import doctor as D
 from . import render as R
 from . import theme as T
 from . import transcribe as TR
@@ -26,18 +27,13 @@ BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 
 def need_ffmpeg():
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        sys.exit("segue needs ffmpeg. On a Mac: brew install ffmpeg   Windows: winget install ffmpeg")
+        sys.exit(f"segue needs ffmpeg.\n  {D.FFMPEG_HELP}")
 
 
 def need_subtitles():
     """Some ffmpeg builds (e.g. Homebrew's plain `ffmpeg`) can't draw subtitles: say so up front."""
-    filters = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True,
-                             encoding="utf-8", errors="replace").stdout
-    if not re.search(r"^\s*\S+\s+ass\s+\S+->\S+", filters, re.M):
-        sys.exit("Your ffmpeg was built without libass, so it can't draw subtitles.\n"
-                 "  Mac:     brew install ffmpeg-full, then: export PATH=\"$(brew --prefix ffmpeg-full)/bin:$PATH\"\n"
-                 "  Windows: winget install Gyan.FFmpeg   (the full build)\n"
-                 "  Linux:   sudo apt install ffmpeg")
+    if not D.ffmpeg_has_ass():
+        sys.exit(f"Your ffmpeg was built without libass, so it can't draw subtitles.\n  {D.FFMPEG_HELP}")
 
 
 def slugify(s):
@@ -189,7 +185,7 @@ def cmd_make(args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmds = {"make", "init", "transcribe"}
+    cmds = {"make", "init", "transcribe", "doctor"}
     if not argv or (argv[0] not in cmds and argv[0] not in ("-h", "--help", "--version")):
         argv = ["make"] + argv
     ap = argparse.ArgumentParser(prog="segue", description=__doc__,
@@ -232,6 +228,8 @@ def main(argv=None):
     t.add_argument("video")
     common(t)
     t.set_defaults(fn=cmd_transcribe)
+    d = sub.add_parser("doctor", help="check that everything segue needs is installed")
+    d.set_defaults(fn=lambda args: D.run())
     args = ap.parse_args(argv)
     args.fn(args)
 
