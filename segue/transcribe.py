@@ -18,6 +18,8 @@ import urllib.request
 
 import numpy as np
 
+from . import ffmpeg as FF
+
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "segue")
 PARAKEET = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 PARAKEET_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
@@ -29,7 +31,7 @@ SR = 16000
 
 def load_audio(video, start=0.0, end=None):
     """Mono 16 kHz float32 samples of the video's audio."""
-    cmd = ["ffmpeg", "-v", "error", "-ss", f"{start:.3f}"]
+    cmd = [FF.exe(), "-v", "error", "-ss", f"{start:.3f}"]
     if end:
         cmd += ["-to", f"{end:.3f}"]
     cmd += ["-i", video, "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]

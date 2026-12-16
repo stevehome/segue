@@ -8,6 +8,7 @@ import tempfile
 import numpy as np
 
 from . import cards
+from . import ffmpeg as FF
 from .captions import build_ass, sentence_ends
 from .framing import Framer, has_audio, plan_shots, probe, scene_cuts, shot_centres
 
@@ -124,11 +125,11 @@ def _render(video, out_file, theme, words, fmt="4x5", start=0.0, end=None, title
     log = open(os.path.join(tmp, "ffmpeg.log"), "w+", encoding="utf-8", errors="replace")
     level = "info" if verbose else "error"
     enc = subprocess.Popen(
-        ["ffmpeg", "-v", level, "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
+        [FF.exe(), "-v", level, "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
          "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-profile:v", "high",
          "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_file], stdin=subprocess.PIPE, stderr=log)
     dec = subprocess.Popen(
-        ["ffmpeg", "-v", level, "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
+        [FF.exe(), "-v", level, "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
          "-vf", f"fps={FPS},scale={dw}:{dh}:flags=bicubic", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
         stdout=subprocess.PIPE, stderr=log)
 
@@ -173,7 +174,7 @@ def contact_sheet(video, path, times=None, width=360):
     times = times or [length * f for f in (0.08, 0.3, 0.55, 0.78)] + [length - 0.8]
     ims = []
     for t in times:
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", video, "-frames:v", "1",
+        raw = subprocess.run([FF.exe(), "-v", "error", "-ss", f"{t:.2f}", "-i", video, "-frames:v", "1",
                               "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "png", "-"],
                              capture_output=True).stdout
         import io

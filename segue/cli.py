@@ -11,11 +11,11 @@ import argparse
 import json
 import os
 import re
-import shutil
 import sys
 
 from . import __version__
 from . import doctor as D
+from . import ffmpeg as FF
 from . import setup as S
 from . import render as R
 from . import theme as T
@@ -28,7 +28,7 @@ BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 
 
 def need_ffmpeg():
-    if not shutil.which("ffmpeg"):
+    if not FF.found():
         sys.exit(f"segue needs ffmpeg.\n  {D.FFMPEG_HELP}")
 
 

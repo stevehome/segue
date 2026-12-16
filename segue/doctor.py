@@ -1,20 +1,21 @@
 """`segue doctor`: check that everything segue needs is in place, and say how to fix what isn't."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 
+from . import ffmpeg as FF
 from . import framing, transcribe
 
 FFMPEG_HELP = ("Mac: brew install ffmpeg-full, then: export PATH=\"$(brew --prefix ffmpeg-full)/bin:$PATH\"\n"
                "Windows: winget install Gyan.FFmpeg\n"
-               "Linux: sudo apt install ffmpeg")
+               "Linux: sudo apt install ffmpeg\n"
+               "Or set SEGUE_FFMPEG to the ffmpeg you want to use.")
 
 
 def ffmpeg_has_ass():
     """True if this ffmpeg was built with libass, which draws the subtitles."""
-    filters = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True,
+    filters = subprocess.run([FF.exe(), "-hide_banner", "-filters"], capture_output=True,
                              encoding="utf-8", errors="replace").stdout
     return bool(re.search(r"^\s*\S+\s+ass\s+\S+->\S+", filters, re.M))
 
@@ -25,12 +26,12 @@ def check_python():
 
 
 def check_ffmpeg():
-    path = shutil.which("ffmpeg")
+    path = FF.found()
     return bool(path), path or "not found", FFMPEG_HELP
 
 
 def check_subtitles():
-    if not shutil.which("ffmpeg"):
+    if not FF.found():
         return False, "needs ffmpeg first", FFMPEG_HELP
     ok = ffmpeg_has_ass()
     return ok, "ffmpeg can draw subtitles" if ok else "this ffmpeg has no libass", FFMPEG_HELP

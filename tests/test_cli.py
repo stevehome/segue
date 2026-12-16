@@ -5,6 +5,7 @@ import sys
 import pytest
 
 from segue import cli, doctor, __version__
+from segue import ffmpeg as FF
 from conftest import WORDS
 
 
@@ -31,7 +32,7 @@ def test_version(capsys):
 
 
 def test_ffmpeg_is_required(monkeypatch):
-    monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    monkeypatch.setattr(FF.shutil, "which", lambda _: None)
     with pytest.raises(SystemExit, match="needs ffmpeg"):
         cli.need_ffmpeg()
 

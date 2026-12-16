@@ -1,6 +1,7 @@
 import pytest
 
 from segue import doctor
+from segue import ffmpeg as FF
 
 
 def fake(monkeypatch, **results):
@@ -48,6 +49,6 @@ def test_models_not_yet_downloaded_is_not_a_failure(monkeypatch, capsys):
 
 
 def test_no_ffmpeg_on_path_is_reported(monkeypatch):
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    monkeypatch.setattr(FF.shutil, "which", lambda name: None)
     assert doctor.check_ffmpeg()[0] is False
     assert doctor.check_subtitles()[0] is False

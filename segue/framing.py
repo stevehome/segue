@@ -13,10 +13,12 @@ import sys
 
 import numpy as np
 
+from . import ffmpeg as FF
+
 
 def ffmpeg_info(video):
     """What `ffmpeg -i` prints about a file: its streams and duration (then it complains of no output)."""
-    return subprocess.run(["ffmpeg", "-hide_banner", "-i", video], capture_output=True,
+    return subprocess.run([FF.exe(), "-hide_banner", "-i", video], capture_output=True,
                           encoding="utf-8", errors="replace").stderr
 
 
@@ -108,7 +110,7 @@ def find_faces(video, start, dur, fps=2.0, width=480):
     detect = _detector(width, h)
     if detect is None:
         return []
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
+    raw = subprocess.run([FF.exe(), "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
                           "-vf", f"fps={fps},scale={width}:{h}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
                          capture_output=True, check=True).stdout
     frames = np.frombuffer(raw, np.uint8).reshape(-1, h, width, 3)
@@ -126,7 +128,7 @@ def find_faces(video, start, dur, fps=2.0, width=480):
 def scene_cuts(video, start, dur, threshold=0.35):
     """Times (from `start`) where the footage itself cuts to a different shot."""
     import re
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
+    log = subprocess.run([FF.exe(), "-hide_banner", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", video,
                           "-vf", f"scale=320:-2,select='gt(scene,{threshold})',showinfo", "-an", "-f", "null", "-"],
                          capture_output=True, encoding="utf-8", errors="replace").stderr
     return [float(t) for t in re.findall(r"pts_time:([\d.]+)", log)]
