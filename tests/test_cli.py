@@ -198,3 +198,14 @@ def test_make_stops_before_transcribing_when_subtitles_are_impossible(clip, monk
     monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: pytest.fail("should have stopped first"))
     with pytest.raises(SystemExit, match="no libass"):
         cli.main([clip, "-y"])
+
+
+def test_hint_names_the_missing_details(capsys):
+    cli.hint_details(ns(name="Ada"))
+    err = capsys.readouterr().err
+    assert "no title/role given" in err and "--title TEXT --role TEXT" in err
+
+
+def test_no_hint_when_all_details_given(capsys):
+    cli.hint_details(ns(title="T", name="N", role="R"))
+    assert capsys.readouterr().err == ""

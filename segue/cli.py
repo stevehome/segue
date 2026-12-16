@@ -112,6 +112,14 @@ def ask_details(args):
         args.role = T.ask("Speaker's role and company", optional=True)
 
 
+def hint_details(args):
+    """Tell a non-interactive user which optional details they left out."""
+    missing = [f"--{k} TEXT" for k in ("title", "name", "role") if getattr(args, k) is None]
+    if missing:
+        print(f"Note: no {'/'.join(m[2:-5] for m in missing)} given; add {' '.join(missing)} to include them.",
+              file=sys.stderr)
+
+
 def clip_range(args, words, length):
     """Start and end seconds: as given, else tight around the first and last word."""
     start = args.start if args.start is not None else max(0.0, (words[0]["s"] - 0.35) if words else 0)
@@ -152,6 +160,8 @@ def cmd_make(args):
     theme = load_theme(args, interactive)
     if interactive:
         ask_details(args)
+    else:
+        hint_details(args)
 
     out = args.out or os.path.join(os.path.dirname(video), "segue-out")
     os.makedirs(out, exist_ok=True)
