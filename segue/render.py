@@ -9,17 +9,11 @@ import numpy as np
 
 from . import cards
 from .captions import build_ass, sentence_ends
-from .framing import Framer, plan_shots, probe, scene_cuts, shot_centres
+from .framing import Framer, has_audio, plan_shots, probe, scene_cuts, shot_centres
 
 FORMATS = {"4x5": (1080, 1350), "9x16": (1080, 1920), "1x1": (1080, 1080), "16x9": (1920, 1080)}
 FPS = 30
 DISSOLVE = 0.7
-
-
-def has_audio(video):
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
-                          "stream=index", "-of", "csv=p=0", video], capture_output=True, encoding="utf-8", errors="replace").stdout
-    return bool(out.strip())
 
 
 def _fpath(p):

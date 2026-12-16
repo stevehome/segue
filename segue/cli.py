@@ -28,7 +28,7 @@ BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 
 
 def need_ffmpeg():
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+    if not shutil.which("ffmpeg"):
         sys.exit(f"segue needs ffmpeg.\n  {D.FFMPEG_HELP}")
 
 

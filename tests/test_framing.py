@@ -1,4 +1,5 @@
 import re
+import subprocess
 
 import cv2
 import numpy as np
@@ -107,3 +108,18 @@ def test_sharpness_prefers_detail_over_blur():
 def test_the_face_model_url_is_pinned_to_a_commit():
     assert "/raw/main/" not in F.YUNET_URL
     assert re.search(r"/raw/[0-9a-f]{40}/", F.YUNET_URL)
+
+
+@pytest.mark.parametrize("degrees, size", [(90, (360, 640)), (-90, (360, 640)), (180, (640, 360))])
+def test_rotation_swaps_width_and_height(clip, tmp_path, degrees, size):
+    rotated = str(tmp_path / "rotated.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-display_rotation", str(degrees), "-i", clip, "-c", "copy", rotated],
+                   check=True)
+    assert F.probe(rotated)[:2] == size
+
+
+def test_a_file_that_is_not_a_video_is_explained(tmp_path):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("not a video")
+    with pytest.raises(SystemExit, match="Can't read .*notes.txt as a video"):
+        F.probe(str(notes))

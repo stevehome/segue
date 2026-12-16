@@ -25,8 +25,8 @@ def check_python():
 
 
 def check_ffmpeg():
-    found = shutil.which("ffmpeg") and shutil.which("ffprobe")
-    return bool(found), shutil.which("ffmpeg") or "not found", FFMPEG_HELP
+    path = shutil.which("ffmpeg")
+    return bool(path), path or "not found", FFMPEG_HELP
 
 
 def check_subtitles():
@@ -53,7 +53,7 @@ def check_speech_model():
     return ok, "downloaded" if ok else "not downloaded yet (about 640 MB, fetched on first use)", ""
 
 
-REQUIRED = [("Python", check_python), ("ffmpeg and ffprobe", check_ffmpeg),
+REQUIRED = [("Python", check_python), ("ffmpeg", check_ffmpeg),
             ("Subtitles (libass)", check_subtitles), ("OpenCV", check_opencv)]
 MODELS = [("Face model", check_face_model), ("Speech model", check_speech_model)]
 

@@ -7,25 +7,36 @@
    clip becomes a well-framed 4:5 or 9:16 video, and the punch-ins land on the face.
 """
 import os
+import re
 import subprocess
 import sys
 
 import numpy as np
 
 
+def ffmpeg_info(video):
+    """What `ffmpeg -i` prints about a file: its streams and duration (then it complains of no output)."""
+    return subprocess.run(["ffmpeg", "-hide_banner", "-i", video], capture_output=True,
+                          encoding="utf-8", errors="replace").stderr
+
+
+def has_audio(video):
+    return bool(re.search(r"Stream #\S+: Audio:", ffmpeg_info(video)))
+
+
 def probe(video):
-    import json
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height:stream_side_data=rotation:format=duration",
-                          "-of", "json", video], capture_output=True, encoding="utf-8", errors="replace",
-                         check=True).stdout
-    j = json.loads(out)
-    s = j["streams"][0]
-    w, h = s["width"], s["height"]
-    rot = next((abs(int(d.get("rotation", 0))) for d in s.get("side_data_list", [])), 0)
-    if rot in (90, 270):
+    """(width, height, seconds) of the first video stream, as displayed (rotation applied)."""
+    info = ffmpeg_info(video)
+    size = re.search(r"Video:.*?,\s(\d+)x(\d+)", info)
+    length = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", info)
+    if not (size and length):
+        sys.exit(f"Can't read {video} as a video.")
+    w, h = int(size[1]), int(size[2])
+    rot = re.search(r"rotation of (-?[\d.]+) degrees", info)
+    if rot and abs(round(float(rot[1]))) in (90, 270):
         w, h = h, w
-    return w, h, float(j["format"]["duration"])
+    hh, mm, ss = length.groups()
+    return w, h, int(hh) * 3600 + int(mm) * 60 + float(ss)
 
 
 # Pinned to a commit, so the file can't move or change under us.

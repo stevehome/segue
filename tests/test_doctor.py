@@ -8,7 +8,7 @@ def fake(monkeypatch, **results):
     for name, res in results.items():
         monkeypatch.setattr(doctor, f"check_{name}", lambda res=res: res)
     monkeypatch.setattr(doctor, "REQUIRED", [(l, getattr(doctor, f"check_{n}")) for l, n in
-                        [("Python", "python"), ("ffmpeg and ffprobe", "ffmpeg"),
+                        [("Python", "python"), ("ffmpeg", "ffmpeg"),
                          ("Subtitles (libass)", "subtitles"), ("OpenCV", "opencv")]])
     monkeypatch.setattr(doctor, "MODELS", [(l, getattr(doctor, f"check_{n}")) for l, n in
                         [("Face model", "face_model"), ("Speech model", "speech_model")]])
@@ -36,7 +36,7 @@ def test_missing_ffmpeg_fails_and_prints_the_fix(monkeypatch, capsys):
         doctor.run()
     out = capsys.readouterr().out
     assert e.value.code == 1
-    assert "[FAIL] ffmpeg and ffprobe: not found" in out and "fix: install ffmpeg" in out
+    assert "[FAIL] ffmpeg: not found" in out and "fix: install ffmpeg" in out
 
 
 def test_models_not_yet_downloaded_is_not_a_failure(monkeypatch, capsys):
