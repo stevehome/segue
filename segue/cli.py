@@ -5,6 +5,7 @@
   segue init                  set up or change your brand theme
   segue transcribe talk.mov   just the transcript, to check names and spellings first
   segue doctor                check that everything segue needs is installed
+  segue brands                list the brands you can use with --brand
   segue setup                 download the models now, so the first video doesn't wait
 """
 import argparse
@@ -14,6 +15,7 @@ import re
 import sys
 
 from . import __version__
+from . import brands as B
 from . import doctor as D
 from . import ffmpeg as FF
 from . import setup as S
@@ -24,7 +26,6 @@ from .captions import to_srt
 from .framing import find_faces, probe
 
 THEME_FILE = "segue-theme.json"
-BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
 
 
 def need_ffmpeg():
@@ -77,18 +78,8 @@ def cmd_init(args):
     T.interview(T.load(path), path)
 
 
-def find_brand(name):
-    """Path of NAME.json in the first brand folder that has it."""
-    dirs = [os.path.expanduser(d) for d in BRAND_DIRS]
-    for d in dirs:
-        path = os.path.join(d, name + ".json")
-        if os.path.exists(path):
-            return path
-    sys.exit(f"No brand called {name}. Looked for {name}.json in: {', '.join(BRAND_DIRS)}")
-
-
 def load_theme(args, interactive):
-    path = args.theme or (find_brand(args.brand) if args.brand else THEME_FILE)
+    path = args.theme or (B.find(args.brand) if args.brand else THEME_FILE)
     theme = T.load(path)
     if not os.path.exists(path) and interactive:
         theme = T.interview(theme, path)
@@ -187,7 +178,7 @@ def cmd_make(args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmds = {"make", "init", "transcribe", "doctor", "setup"}
+    cmds = {"make", "init", "transcribe", "doctor", "setup", "brands"}
     if not argv or (argv[0] not in cmds and argv[0] not in ("-h", "--help", "--version")):
         argv = ["make"] + argv
     ap = argparse.ArgumentParser(prog="segue", description=__doc__,
@@ -232,6 +223,8 @@ def main(argv=None):
     t.set_defaults(fn=cmd_transcribe)
     d = sub.add_parser("doctor", help="check that everything segue needs is installed")
     d.set_defaults(fn=lambda args: D.run())
+    br = sub.add_parser("brands", help="list the brands you can use with --brand")
+    br.set_defaults(fn=lambda args: B.show())
     u = sub.add_parser("setup", help="download the face and speech models now")
     u.add_argument("-y", "--yes", action="store_true", help="don't ask first")
     u.set_defaults(fn=lambda args: S.run(args.yes))

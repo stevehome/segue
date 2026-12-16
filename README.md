@@ -177,6 +177,7 @@ segue VIDEO [options]
 
 segue init               set up or change your brand
 segue transcribe VIDEO   transcript only, to check names before rendering
+segue brands             list the brands you can use with --brand, and where they are
 segue doctor             check that everything segue needs is installed
 segue setup [-y]         download the face and speech models now
 ```

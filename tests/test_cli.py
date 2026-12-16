@@ -151,23 +151,6 @@ def test_module_entry_point_runs_the_cli():
     assert out.stdout.strip() == f"segue {__version__}"
 
 
-def test_brand_is_found_by_name_in_the_first_folder_that_has_it(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    for d in ("themes", "examples"):
-        (tmp_path / d).mkdir()
-        (tmp_path / d / "acme.json").write_text("{}")
-    (tmp_path / "examples" / "other.json").write_text("{}")
-    assert cli.find_brand("acme") == os.path.join("themes", "acme.json")
-    assert cli.find_brand("other") == os.path.join("examples", "other.json")
-
-
-def test_unknown_brand_says_where_it_looked(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("HOME", str(tmp_path))
-    with pytest.raises(SystemExit, match="No brand called nope.*themes, examples"):
-        cli.find_brand("nope")
-
-
 def test_brand_flag_loads_that_brands_theme(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "themes").mkdir()
