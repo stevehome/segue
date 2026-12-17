@@ -73,6 +73,20 @@ Windows and Linux: `pip install git+https://github.com/SophieLucassen/segue`, th
 The video can be anywhere: give its path, and the results go in a `segue-out` folder next to it (and opens it when you ran it in a terminal and answered the questions)
 (or wherever `--out` says).
 
+### Try it in 60 seconds
+
+The repo includes a 40-second sample clip, so you can see a result before using your own footage.
+From the project folder:
+
+```bash
+segue examples/sample-clip.mp4 --theme examples/theme.example.json \
+  --title "Why this still matters" --name "Bill Clinton" --role "42nd President" -y
+```
+
+It writes a branded 4x5 video, a strip of stills and the captions to `examples/segue-out/`. That took
+28 seconds on a MacBook once the speech model was downloaded. The very first run also downloads
+the model (about 640 MB), so run `segue setup` first if you want that out of the way.
+
 ### Check your setup
 
 ```bash
@@ -275,6 +289,9 @@ If Segue saved you an afternoon, a ⭐ really helps other people find it.
 - Example theme typeface: [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (SIL Open Font Licence).
 - Screenshot photos: [Unsplash](https://unsplash.com) (Unsplash Licence). The people in them are
   not affiliated with this project.
+- Sample clip: an excerpt of "President Clinton's Speech on Affirmative Action", uploaded by the
+  Clinton Presidential Library to [Wikimedia Commons](https://commons.wikimedia.org/) as public
+  domain. The speaker is not affiliated with this project.
 - Rendering: [ffmpeg](https://ffmpeg.org/) with libass, supplied by
   [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) (its builds are GPL-licensed).
 
