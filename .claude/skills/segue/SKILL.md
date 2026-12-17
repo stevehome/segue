@@ -63,8 +63,8 @@ Ask (in one message, all optional):
 - Speaker's name and role, for the name tag
 - A hook title for the first three seconds. Offer two or three options drawn from what was
   actually said in the transcript; short, plain and specific works best (under 8 words).
-- Which formats: 4x5 (LinkedIn and Instagram feed, default), 9x16 (Reels, TikTok, Stories),
-  1x1, 16x9.
+- Where it's going: `--platform linkedin` (4x5, the default), `reels` or `tiktok` (9x16). Combine
+  them with commas. For other shapes use `--formats` (4x5, 9x16, 1x1, 16x9); it wins over `--platform`.
 - Trim: by default the video starts just before the first word and keeps the speaker's audio to
   the end of their last sentence. If they want part of the clip, ask for start and end times in
   seconds, or find them in `.words.json` from a phrase they quote.
@@ -73,13 +73,17 @@ Ask (in one message, all optional):
 
 ```bash
 segue <video> -y --brand <name> --out segue-out \
-  --title "<title>" --name "<name>" --role "<role>" --formats 4x5,9x16 \
+  --title "<title>" --name "<name>" --role "<role>" --platform linkedin,reels \
   [--fix heard=right ...] [--start S --end E] [--style highlight] [--zoom punch]
 ```
 
 Always pass `-y` so it never waits for keyboard input. Leave out `--brand` to use the default
 brand. With `-y` segue doesn't ask for the title, name or role, so pass the ones you have; it
 prints a note naming any you left out. Rendering takes about real time per format on a laptop.
+
+For a first look, add `--preview`. It renders only the first 6 seconds and the end card, in one
+format, to `<name>-preview-<format>.mp4` (a few seconds with a saved transcript), so you can check the
+title, name tag and subtitles before the full render. Then run again without it.
 
 If a render fails, the message names the cause. Run again with `--verbose` to see everything
 ffmpeg says, and run `segue doctor` to check the setup.
@@ -96,7 +100,8 @@ LinkedIn or YouTube for accessible captions).
 
 Offer one round of tweaks in plain words: "bigger subtitles" (`"size": 1.15` under captions in the
 brand file), "calmer zooms" (`--zoom smooth`), "no zooms" (`--zoom off`), "different words lighting up"
-(`--style clean`), "subtitles higher" (`"position": 0.7`).
+(`--style clean`), "subtitles higher" (`"position": 0.7`), "fewer words at a time" (`"max_seconds": 1.5` under
+captions), "one line only" (`"max_lines": 1`), "no subtitles" (`"style": "off"`).
 
 ## Good habits
 
