@@ -105,3 +105,9 @@ def test_interview_saves_the_answers(monkeypatch, tmp_path):
     assert saved["brand"] == "Acme" and saved["colors"]["accent"] == "#112233"
     assert saved["captions"]["style"] == "clean" and saved["zoom"]["mode"] == "off"
     assert saved["end_card"] == {"headline": "Join us", "cta": "acme.com", "seconds": 3.0}
+
+
+def test_save_creates_the_folder(tmp_path):
+    path = tmp_path / "not" / "there" / "yet" / "default.json"
+    T.save(T.merge(T.DEFAULT, {"brand": "Acme"}), str(path))
+    assert T.load(str(path))["brand"] == "Acme"

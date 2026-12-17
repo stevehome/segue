@@ -96,7 +96,12 @@ segue talk.mov --theme examples/theme.example.json
 
 No config files to learn. Run `segue` with nothing else and it walks you through it: which
 video, your logo, your brand colour, subtitle style, zoom style, end card, title and speaker.
-Your answers are saved in `segue-theme.json` next to you, so the next video is one command.
+Your answers are saved in `~/.config/segue/default.json`, so the next video is one command,
+whichever folder you run it from. (A `segue-theme.json` in the current folder is still used if
+there is no default.)
+
+Need more than one look? Save each as `NAME.json` in `~/.config/segue`, pick one with
+`--brand NAME`, and see what you have with `segue brands`.
 
 ## Use it with Claude Code
 
@@ -168,7 +173,7 @@ segue VIDEO [options]
   --start, --end SEC   use part of the clip (default: first word to last word)
   --fix HEARD=RIGHT    correct a misheard word everywhere, e.g. --fix "meet-up=meetup"
   --focus X,Y          frame a fixed point instead of tracking faces
-  --theme FILE         use a different brand theme
+  --theme FILE         use this brand theme file
   --verbose            show everything ffmpeg says (to find out why a render failed)
   --brand NAME         use NAME.json from ./themes, ./examples or ~/.config/segue
   --lang CODE          non-English speech (needs the Whisper extra, see the FAQ)

@@ -25,7 +25,6 @@ from . import transcribe as TR
 from .captions import to_srt
 from .framing import find_faces, probe
 
-THEME_FILE = "segue-theme.json"
 
 
 def need_ffmpeg():
@@ -72,14 +71,16 @@ def cmd_transcribe(args):
 
 
 def cmd_init(args):
-    path = args.theme or THEME_FILE
+    path = args.theme or B.default_path()
     if not sys.stdin.isatty():
         sys.exit("init is interactive: run it in a terminal, or copy examples/theme.example.json")
     T.interview(T.load(path), path)
 
 
 def load_theme(args, interactive):
-    path = args.theme or (B.find(args.brand) if args.brand else THEME_FILE)
+    path = args.theme or (B.find(args.brand) if args.brand else B.default_path())
+    if not (args.theme or args.brand) and os.path.exists(path):
+        print(f"Using your brand from {path}", file=sys.stderr)
     theme = T.load(path)
     if not os.path.exists(path) and interactive:
         theme = T.interview(theme, path)
@@ -198,7 +199,7 @@ def main(argv=None):
     m.add_argument("video", nargs="?")
     common(m)
     which = m.add_mutually_exclusive_group()
-    which.add_argument("--theme", help=f"brand theme file (default ./{THEME_FILE})")
+    which.add_argument("--theme", help="brand theme file (default: ~/.config/segue/default.json, else ./segue-theme.json)")
     which.add_argument("--brand", help="brand by name: uses NAME.json from ./themes, ./examples or ~/.config/segue")
     m.add_argument("--title")
     m.add_argument("--name", help="speaker's name")

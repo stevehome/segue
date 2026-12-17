@@ -70,6 +70,7 @@ def load(path):
 
 def save(theme, path):
     root = os.path.dirname(os.path.abspath(path))
+    os.makedirs(root, exist_ok=True)
     out = json.loads(json.dumps(theme))
     for k in ("logo", "logo_end", "font"):
         if out.get(k) and os.path.isabs(out[k]) and out[k].startswith(root + os.sep):

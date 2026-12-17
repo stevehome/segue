@@ -4,7 +4,18 @@ import glob
 import os
 import sys
 
-BRAND_DIRS = ("themes", "examples", os.path.join("~", ".config", "segue"))
+CONFIG_DIR = os.path.join("~", ".config", "segue")
+BRAND_DIRS = ("themes", "examples", CONFIG_DIR)
+LOCAL_THEME = "segue-theme.json"
+
+
+def default_path():
+    """The brand used when none is named: ~/.config/segue/default.json, else ./segue-theme.json,
+    else the config one (which the first-run questions create)."""
+    config = os.path.join(os.path.expanduser(CONFIG_DIR), "default.json")
+    if not os.path.exists(config) and os.path.exists(LOCAL_THEME):
+        return LOCAL_THEME
+    return config
 
 
 def all_brands():
@@ -30,13 +41,18 @@ def find(name):
              "List the brands you have with: segue brands")
 
 
-def show():
-    """Print the brands found and where each lives."""
-    found = all_brands()
-    if not found:
-        sys.exit("No brands found. A brand is a theme file called NAME.json in: " + ", ".join(BRAND_DIRS))
+def _tilde(path):
     home = os.path.expanduser("~")
-    width = max(len(n) for n, _, _ in found)
+    return path.replace(home, "~", 1) if path.startswith(home) else path
+
+
+def show():
+    """Print the brands found and where each lives, and which one a plain `segue` run uses."""
+    found, default = all_brands(), default_path()
+    if not found and not os.path.exists(default):
+        sys.exit("No brands found. A brand is a theme file called NAME.json in: " + ", ".join(BRAND_DIRS))
+    width = max([len(n) for n, _, _ in found] or [0])
     for name, path, hidden in found:
-        shown = path.replace(home, "~", 1) if path.startswith(home) else path
-        print(f"  {name:<{width}}  {shown}" + ("   (hidden: an earlier folder has this name)" if hidden else ""))
+        print(f"  {name:<{width}}  {_tilde(path)}" + ("   (hidden: an earlier folder has this name)" if hidden else ""))
+    if os.path.exists(default):
+        print(f"\nUsed when you name no brand: {_tilde(default)}")

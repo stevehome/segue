@@ -195,3 +195,34 @@ def test_hint_names_the_missing_details(capsys):
 def test_no_hint_when_all_details_given(capsys):
     cli.hint_details(ns(title="T", name="N", role="R"))
     assert capsys.readouterr().err == ""
+
+
+@pytest.fixture
+def empty_home(tmp_path, monkeypatch):
+    """Empty home and project folders; returns the config folder."""
+    (tmp_path / "proj").mkdir()
+    monkeypatch.chdir(tmp_path / "proj")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    return tmp_path / "home" / ".config" / "segue"
+
+
+def test_the_config_brand_is_used_and_announced(empty_home, capsys):
+    empty_home.mkdir(parents=True)
+    (empty_home / "default.json").write_text('{"brand": "FromConfig"}')
+    assert cli.load_theme(ns(), False)["brand"] == "FromConfig"
+    assert "Using your brand from" in capsys.readouterr().err
+
+
+def test_a_named_brand_is_not_announced(empty_home, capsys):
+    empty_home.mkdir(parents=True)
+    (empty_home / "other.json").write_text('{"brand": "Other"}')
+    assert cli.load_theme(ns(brand="other"), False)["brand"] == "Other"
+    assert capsys.readouterr().err == ""
+
+
+def test_the_first_run_questions_save_to_the_config_folder(empty_home, monkeypatch):
+    saved = []
+    monkeypatch.setattr(cli.T, "interview", lambda theme, path: saved.append(path) or theme)
+    cli.load_theme(ns(), True)
+    assert saved == [str(empty_home / "default.json")]

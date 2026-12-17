@@ -79,3 +79,36 @@ def test_show_marks_a_brand_hidden_by_an_earlier_folder(home, capsys):
 def test_show_with_no_brands_says_what_a_brand_is(home):
     with pytest.raises(SystemExit, match="No brands found.*NAME.json"):
         brands.show()
+
+
+def test_default_is_the_config_brand_even_if_a_local_theme_exists(home):
+    proj, config = home
+    brand(config, "default")
+    (proj / "segue-theme.json").write_text("{}")
+    assert brands.default_path() == str(config / "default.json")
+
+
+def test_default_falls_back_to_the_local_theme(home):
+    proj, _ = home
+    (proj / "segue-theme.json").write_text("{}")
+    assert brands.default_path() == "segue-theme.json"
+
+
+def test_default_with_nothing_set_up_is_where_the_first_run_will_save(home):
+    _, config = home
+    assert brands.default_path() == str(config / "default.json")
+
+
+def test_show_says_which_brand_a_plain_run_uses(home, capsys):
+    _, config = home
+    brand(config, "default")
+    brand(config, "mine")
+    brands.show()
+    assert "Used when you name no brand: ~" in capsys.readouterr().out
+
+
+def test_show_lists_the_local_theme_as_the_default_when_there_are_no_brands(home, capsys):
+    proj, _ = home
+    (proj / "segue-theme.json").write_text("{}")
+    brands.show()
+    assert "Used when you name no brand: segue-theme.json" in capsys.readouterr().out
