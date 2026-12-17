@@ -226,3 +226,54 @@ def test_the_first_run_questions_save_to_the_config_folder(empty_home, monkeypat
     monkeypatch.setattr(cli.T, "interview", lambda theme, path: saved.append(path) or theme)
     cli.load_theme(ns(), True)
     assert saved == [str(empty_home / "default.json")]
+
+
+def config_with(tmp_path, monkeypatch, *names):
+    """A home whose config folder holds the named brands; returns the config folder."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    config = tmp_path / ".config" / "segue"
+    config.mkdir(parents=True)
+    for n in names:
+        (config / f"{n}.json").write_text(f'{{"brand": "{n}"}}')
+    return config
+
+
+def test_a_new_brand_can_become_the_default(tmp_path, monkeypatch):
+    config = config_with(tmp_path, monkeypatch, "acme")
+    monkeypatch.setattr(cli.T, "yes", lambda *a, **k: True)
+    cli.offer_default(str(config / "acme.json"))
+    assert (config / "default.json").read_text() == (config / "acme.json").read_text()
+
+
+def test_declining_leaves_the_default_alone(tmp_path, monkeypatch):
+    config = config_with(tmp_path, monkeypatch, "acme")
+    monkeypatch.setattr(cli.T, "yes", lambda *a, **k: False)
+    cli.offer_default(str(config / "acme.json"))
+    assert not (config / "default.json").exists()
+
+
+def test_the_default_question_defaults_to_yes_only_when_there_is_no_default(tmp_path, monkeypatch):
+    config = config_with(tmp_path, monkeypatch, "acme")
+    asked = []
+    monkeypatch.setattr(cli.T, "yes", lambda q, default=False: asked.append(default) or False)
+    cli.offer_default(str(config / "acme.json"))
+    (config / "default.json").write_text("{}")
+    cli.offer_default(str(config / "acme.json"))
+    assert asked == [True, False]
+
+
+def test_no_question_for_the_default_itself_or_a_theme_elsewhere(tmp_path, monkeypatch):
+    config = config_with(tmp_path, monkeypatch, "default")
+    monkeypatch.setattr(cli.T, "yes", lambda *a, **k: pytest.fail("should not ask"))
+    cli.offer_default(str(config / "default.json"))
+    cli.offer_default(str(tmp_path / "elsewhere.json"))
+
+
+def test_init_saves_under_the_brand_name_and_says_how_to_use_it(tmp_path, monkeypatch, capsys):
+    config_with(tmp_path, monkeypatch)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(cli.T, "interview", lambda theme, path: {**theme, "brand": "Acme Co"})
+    monkeypatch.setattr(cli.T, "yes", lambda *a, **k: False)
+    cli.cmd_init(ns(theme=None))
+    assert "--brand acme-co" in capsys.readouterr().out

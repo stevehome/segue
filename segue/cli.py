@@ -11,7 +11,7 @@
 import argparse
 import json
 import os
-import re
+import shutil
 import sys
 
 from . import __version__
@@ -22,6 +22,7 @@ from . import setup as S
 from . import render as R
 from . import theme as T
 from . import transcribe as TR
+from .brands import slugify
 from .captions import to_srt
 from .framing import find_faces, probe
 
@@ -36,10 +37,6 @@ def need_subtitles():
     """Some ffmpeg builds (e.g. Homebrew's plain `ffmpeg`) can't draw subtitles: say so up front."""
     if not D.ffmpeg_has_ass():
         sys.exit(f"Your ffmpeg was built without libass, so it can't draw subtitles.\n  {D.FFMPEG_HELP}")
-
-
-def slugify(s):
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "video"
 
 
 def words_path(video, out):
@@ -70,11 +67,25 @@ def cmd_transcribe(args):
     print("\n" + " ".join(w["w"] for w in words))
 
 
+def offer_default(path):
+    """After `init`: offer to make this brand the one used when none is named."""
+    default = os.path.join(os.path.expanduser(B.CONFIG_DIR), "default.json")
+    path = os.path.abspath(path)
+    if os.path.dirname(path) != os.path.dirname(default) or path == default:
+        return
+    if T.yes("Make this your default brand, used when you name none?", default=not os.path.exists(default)):
+        shutil.copyfile(path, default)
+        print(f"  Copied to {default}\n")
+
+
 def cmd_init(args):
-    path = args.theme or B.default_path()
     if not sys.stdin.isatty():
         sys.exit("init is interactive: run it in a terminal, or copy examples/theme.example.json")
-    T.interview(T.load(path), path)
+    start = T.load(args.theme) if args.theme else T.merge(T.DEFAULT, {})
+    t = T.interview(start, args.theme)
+    if not args.theme:
+        offer_default(B.path_for(t["brand"]))
+        print(f"  Use it with: segue VIDEO --brand {slugify(t['brand'], 'brand')}\n")
 
 
 def load_theme(args, interactive):

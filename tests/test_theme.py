@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -97,8 +98,8 @@ def test_interview_skips_when_not_a_terminal(tmp_path):
 
 def test_interview_saves_the_answers(monkeypatch, tmp_path):
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    # brand, logo, accent, dark, subtitle style, zoom, headline, link
-    answers(monkeypatch, "Acme", "", "#112233", "", "1", "3", "Join us", "acme.com")
+    # brand, logo, accent, dark, text, font, subtitle style, size, zoom, headline, link
+    answers(monkeypatch, "Acme", "", "#112233", "", "", "", "1", "", "3", "Join us", "acme.com")
     path = str(tmp_path / "theme.json")
     T.interview(T.merge(T.DEFAULT, {}), path)
     saved = T.load(path)
@@ -111,3 +112,70 @@ def test_save_creates_the_folder(tmp_path):
     path = tmp_path / "not" / "there" / "yet" / "default.json"
     T.save(T.merge(T.DEFAULT, {"brand": "Acme"}), str(path))
     assert T.load(str(path))["brand"] == "Acme"
+
+
+SKIP = ""
+
+
+def terminal(monkeypatch):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+
+
+def test_the_logo_and_font_are_copied_beside_the_theme(monkeypatch, tmp_path):
+    terminal(monkeypatch)
+    logo, font = tmp_path / "my logo.png", tmp_path / "Brand.ttf"
+    logo.write_bytes(b"png")
+    font.write_bytes(b"ttf")
+    # brand, logo, dark logo?, corner, accent, dark, text, font, style, size, zoom, headline, link
+    answers(monkeypatch, "Acme", str(logo), "n", "2", SKIP, SKIP, "#ABCDEF", str(font), SKIP, "1.3", SKIP, SKIP, SKIP)
+    path = tmp_path / "brands" / "acme.json"
+    T.interview(T.merge(T.DEFAULT, {}), str(path))
+    raw = json.loads(path.read_text())
+    assert raw["logo"] == os.path.join("acme", "my logo.png") and raw["font"] == os.path.join("acme", "Brand.ttf")
+    assert (tmp_path / "brands" / "acme" / "my logo.png").read_bytes() == b"png"
+    assert raw["logo_corner"] == "top-right" and raw["colors"]["text"] == "#ABCDEF"
+    assert raw["captions"]["size"] == 1.3
+    assert logo.exists()
+    assert T.load(str(path))["logo"] == str(tmp_path / "brands" / "acme" / "my logo.png")
+
+
+def test_a_font_must_be_ttf_or_otf(monkeypatch, tmp_path):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("x")
+    answers(monkeypatch, str(notes), SKIP)
+    assert T.ask("Font", None, T._font, optional=True) is None
+
+
+def test_subtitle_size_must_be_more_than_zero(monkeypatch):
+    answers(monkeypatch, "0", "-1", "abc", "1.3")
+    assert T.ask("Size", 1.0, T._positive) == 1.3
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    terminal(monkeypatch)
+    return tmp_path / ".config" / "segue"
+
+
+def test_without_a_path_the_brand_is_saved_under_its_own_name(monkeypatch, home):
+    answers(monkeypatch, "Acme Co", *[SKIP] * 10)
+    T.interview(T.merge(T.DEFAULT, {}))
+    assert T.load(str(home / "acme-co.json"))["brand"] == "Acme Co"
+
+
+def test_an_existing_brand_can_be_changed_and_keeps_its_other_answers(monkeypatch, home):
+    T.save(T.merge(T.DEFAULT, {"brand": "Acme", "colors": {"accent": "#123456"}}), str(home / "acme.json"))
+    answers(monkeypatch, "ACME", "y", *[SKIP] * 8, "New headline", SKIP)
+    T.interview(T.merge(T.DEFAULT, {}))
+    saved = T.load(str(home / "acme.json"))
+    assert saved["brand"] == "ACME" and saved["colors"]["accent"] == "#123456"
+    assert saved["end_card"]["headline"] == "New headline"
+
+
+def test_an_existing_brand_is_left_alone_if_you_decline(monkeypatch, home):
+    T.save(T.merge(T.DEFAULT, {"brand": "Acme"}), str(home / "acme.json"))
+    answers(monkeypatch, "Acme", "n")
+    with pytest.raises(SystemExit, match="Nothing changed"):
+        T.interview(T.merge(T.DEFAULT, {}))

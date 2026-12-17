@@ -2,11 +2,21 @@
 import difflib
 import glob
 import os
+import re
 import sys
 
 CONFIG_DIR = os.path.join("~", ".config", "segue")
 BRAND_DIRS = ("themes", "examples", CONFIG_DIR)
 LOCAL_THEME = "segue-theme.json"
+
+
+def slugify(s, fallback="video"):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or fallback
+
+
+def path_for(name):
+    """Where a brand called NAME is saved: ~/.config/segue/<name as a file name>.json."""
+    return os.path.join(os.path.expanduser(CONFIG_DIR), slugify(name, "brand") + ".json")
 
 
 def default_path():

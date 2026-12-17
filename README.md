@@ -100,7 +100,9 @@ Your answers are saved in `~/.config/segue/default.json`, so the next video is o
 whichever folder you run it from. (A `segue-theme.json` in the current folder is still used if
 there is no default.)
 
-Need more than one look? Save each as `NAME.json` in `~/.config/segue`, pick one with
+Need more than one look? Run `segue init`: it asks for a brand name, then your logo, colours, font,
+subtitle style and end card, and saves them as `~/.config/segue/<name>.json` with a copy of your logo
+and font beside it, so the brand keeps working if the originals move. Pick a brand with
 `--brand NAME`, and see what you have with `segue brands`.
 
 ## Use it with Claude Code
@@ -180,7 +182,7 @@ segue VIDEO [options]
   --out DIR            where to save (default: segue-out next to the video)
   -y                   never ask questions (for scripts and Claude)
 
-segue init               set up or change your brand
+segue init               set up a new brand, or change an existing one
 segue transcribe VIDEO   transcript only, to check names before rendering
 segue brands             list the brands you can use with --brand, and where they are
 segue doctor             check that everything segue needs is installed
