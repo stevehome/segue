@@ -21,6 +21,7 @@ dependencies = [
   "numpy",
   "opencv-python-headless>=4.8,<5",
   "pillow",
+  "pyspellchecker>=0.9.1",
   "sherpa-onnx",
 ]
 

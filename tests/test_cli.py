@@ -323,3 +323,18 @@ def test_without_preview_every_format_is_rendered_in_full(make, tmp_path):
     assert [c[0] for c in calls] == ["clip-9x16.mp4", "clip-4x5.mp4"]
     assert calls[0][3] - calls[0][2] > 30
     assert len(run.sheets) == 1 and (tmp_path / "out" / "clip.srt").exists()
+
+
+def test_interactive_transcription_asks_for_fixes_and_saves_them(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: [{"w": "Priy", "s": 0, "e": 1}])
+    monkeypatch.setattr("builtins.input", lambda _: "Priya")
+    got = cli.get_words(ns(), "/v/talk.mp4", str(tmp_path), interactive=True)
+    assert got[0]["w"] == "Priya"
+    assert "Priya" in (tmp_path / "talk.words.json").read_text()
+
+
+def test_non_interactive_transcription_asks_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.TR, "transcribe", lambda *a, **k: [{"w": "Priy", "s": 0, "e": 1}])
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked"))
+    got = cli.get_words(ns(), "/v/talk.mp4", str(tmp_path))
+    assert got[0]["w"] == "Priy"

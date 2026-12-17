@@ -174,6 +174,7 @@ segue VIDEO [options]
   --zoom MODE          punch | smooth | off
   --start, --end SEC   use part of the clip (default: first word to last word)
   --fix HEARD=RIGHT    correct a misheard word everywhere, e.g. --fix "meet-up=meetup"
+                       (in a terminal, segue also lists unusual words after transcribing and asks)
   --focus X,Y          frame a fixed point instead of tracking faces
   --theme FILE         use this brand theme file
   --preview            quick look at the styling: the first 6 seconds plus the end card, first format only

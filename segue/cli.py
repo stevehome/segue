@@ -20,6 +20,7 @@ from . import doctor as D
 from . import ffmpeg as FF
 from . import setup as S
 from . import render as R
+from . import review as RV
 from . import theme as T
 from . import transcribe as TR
 from .brands import slugify
@@ -46,7 +47,7 @@ def words_path(video, out):
     return os.path.join(out, slugify(os.path.splitext(os.path.basename(video))[0]) + ".words.json")
 
 
-def get_words(args, video, out):
+def get_words(args, video, out, interactive=False):
     path = args.words or words_path(video, out)
     if os.path.exists(path) and not getattr(args, "retranscribe", False):
         print(f"Using transcript {path}")
@@ -56,6 +57,8 @@ def get_words(args, video, out):
         print("Transcribing...")
         words = TR.transcribe(video, args.backend, lang=args.lang)
         os.makedirs(out, exist_ok=True)
+        if interactive:
+            words = TR.apply_fixes(words, RV.ask_fixes(words))
         TR.save(words, path)
         print(f"  saved {path} (fix any word there and run again)")
     fixes = dict(f.split("=", 1) for f in (args.fix or []) if "=" in f)
@@ -169,7 +172,7 @@ def cmd_make(args):
 
     out = args.out or os.path.join(os.path.dirname(video), "segue-out")
     os.makedirs(out, exist_ok=True)
-    words = get_words(args, video, out)
+    words = get_words(args, video, out, interactive)
     _, _, length = probe(video)
     start, end = clip_range(args, words, length)
     if args.preview:
