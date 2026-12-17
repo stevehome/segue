@@ -276,7 +276,7 @@ def main(argv=None):
     ui = sub.add_parser("ui", help="make videos from a web page on this computer")
     ui.add_argument("--port", type=int, default=0, help="port to listen on (default: any free one)")
     ui.add_argument("--no-browser", action="store_true", help="just print the link")
-    ui.set_defaults(fn=lambda args: UI.serve(main, PLATFORMS, args.port, not args.no_browser))
+    ui.set_defaults(fn=lambda args: UI.serve(PLATFORMS, args.port, not args.no_browser))
     d = sub.add_parser("doctor", help="check that everything segue needs is installed")
     d.set_defaults(fn=lambda args: D.run())
     br = sub.add_parser("brands", help="list the brands you can use with --brand")

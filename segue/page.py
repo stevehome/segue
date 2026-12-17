@@ -37,15 +37,21 @@ $("make").onclick = async () => {
   const q = new URLSearchParams({ t: token, filename: file.name });
   for (const k of ["brand", "platform", "title", "name", "role"]) q.set(k, $(k).value);
   $("make").disabled = true; $("result").innerHTML = "";
-  $("status").textContent = "Making your video. This takes about as long as the video itself...";
+  $("status").textContent = "Sending your video...";
   const r = await fetch("/make?" + q, { method: "POST", body: file });
-  const out = await r.json();
-  $("make").disabled = false;
-  if (!r.ok) { $("status").textContent = out.error; return; }
-  $("status").textContent = "Done.";
-  $("result").innerHTML = out.files.map(f => f.split("?")[0].endsWith(".mp4")
-    ? `<video controls src="${f}"></video><p><a href="${f}" download>Download</a></p>`
-    : `<p><a href="${f}" download>${f.split("/").pop().split("?")[0]}</a></p>`).join("");
+  const started = await r.json();
+  if (!r.ok) { $("make").disabled = false; $("status").textContent = started.error; return; }
+  const timer = setInterval(async () => {
+    const s = await (await fetch(`/status?t=${token}&job=${started.job}`)).json();
+    if (s.state === "running") { $("status").textContent = s.message; return; }
+    clearInterval(timer);
+    $("make").disabled = false;
+    if (s.state === "error") { $("status").textContent = s.message; return; }
+    $("status").textContent = "Done.";
+    $("result").innerHTML = s.files.map(f => f.split("?")[0].endsWith(".mp4")
+      ? `<video controls src="${f}"></video><p><a href="${f}" download>Download</a></p>`
+      : `<p><a href="${f}" download>${f.split("/").pop().split("?")[0]}</a></p>`).join("");
+  }, 1000);
 };
 </script>
 """

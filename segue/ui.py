@@ -5,7 +5,10 @@ Listens on 127.0.0.1 only, and every request needs the random token in the link 
 import html
 import json
 import os
+import re
 import secrets
+import subprocess
+import sys
 import tempfile
 import threading
 import webbrowser
@@ -27,6 +30,27 @@ def page(platforms):
     brand_options = options([("", "My default brand")] + [(n, n) for n in names])
     platform_options = options([(p, f"{p} ({fmt})") for p, fmt in platforms.items()])
     return PAGE.replace("{{BRANDS}}", brand_options).replace("{{PLATFORMS}}", platform_options)
+
+
+class Job:
+    """One `segue make` running as its own process. `message` is the latest line it printed."""
+
+    def __init__(self, command, out):
+        self.out, self.message, self.code = out, "Starting...", None
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        for chunk in iter(lambda: self.proc.stdout.read1(1024), b""):
+            for line in re.split(r"[\r\n]+", chunk.decode("utf-8", "replace")):
+                if line.strip():
+                    self.message = line.strip()
+        self.code = self.proc.wait()
+
+    @property
+    def running(self):
+        return self.code is None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -52,16 +76,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not (parsed := self.parse()):
             return
-        path, _ = parsed
-        if path == "/":
-            return self.reply(200, page(self.server.platforms).encode(), "text/html; charset=utf-8")
+        path, q = parsed
         parts = path.split("/")
-        if len(parts) == 4 and parts[1] == "out":
-            file = os.path.join(self.server.work, parts[2], "out", os.path.basename(parts[3]))
-            if os.path.isfile(file):
-                with open(file, "rb") as f:
-                    return self.reply(200, f.read(), "video/mp4" if file.endswith(".mp4") else "application/octet-stream")
-        self.reply(404, {"error": "Not found"})
+        if path == "/":
+            self.reply(200, page(self.server.platforms).encode(), "text/html; charset=utf-8")
+        elif path == "/status":
+            self.status(q.get("job"))
+        elif len(parts) == 4 and parts[1] == "out":
+            self.download(parts[2], parts[3])
+        else:
+            self.reply(404, {"error": "Not found"})
 
     def do_POST(self):
         if not (parsed := self.parse()):
@@ -69,12 +93,16 @@ class Handler(BaseHTTPRequestHandler):
         path, q = parsed
         if path != "/make":
             return self.reply(404, {"error": "Not found"})
-        if not self.server.busy.acquire(blocking=False):
+        if any(j.running for j in self.server.jobs.values()):
             return self.reply(409, {"error": "Still making the last video. Try again when it's done."})
-        try:
-            self.make(q)
-        finally:
-            self.server.busy.release()
+        self.start(q)
+
+    def download(self, job, name):
+        file = os.path.join(self.server.work, job, "out", os.path.basename(name))
+        if not os.path.isfile(file):
+            return self.reply(404, {"error": "Not found"})
+        with open(file, "rb") as f:
+            self.reply(200, f.read(), "video/mp4" if file.endswith(".mp4") else "application/octet-stream")
 
     def receive(self, q):
         job = secrets.token_hex(4)
@@ -89,26 +117,33 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
         return job, video, os.path.join(folder, "out")
 
-    def make(self, q):
+    def start(self, q):
         job, video, out = self.receive(q)
         argv = ["make", video, "-y", "--out", out, "--platform", q.get("platform") or "linkedin"]
         for flag in ("brand", "title", "name", "role"):
             if q.get(flag):
                 argv += [f"--{flag}", q[flag]]
-        try:
-            self.server.run(argv)
-        except SystemExit as e:
-            if e.code:
-                return self.reply(400, {"error": str(e.code)})
-        names = sorted((n for n in os.listdir(out) if n.endswith(SHOWN)), key=lambda n: (not n.endswith(".mp4"), n))
-        self.reply(200, {"files": [f"/out/{job}/{quote(n)}?t={self.server.token}" for n in names]})
+        self.server.jobs[job] = Job(self.server.command + argv, out)
+        self.reply(200, {"job": job})
+
+    def status(self, job):
+        if job not in self.server.jobs:
+            return self.reply(404, {"error": "Unknown job"})
+        j = self.server.jobs[job]
+        if j.running:
+            return self.reply(200, {"state": "running", "message": j.message})
+        if j.code:
+            return self.reply(200, {"state": "error", "message": j.message})
+        names = sorted((n for n in os.listdir(j.out) if n.endswith(SHOWN)), key=lambda n: (not n.endswith(".mp4"), n))
+        files = [f"/out/{job}/{quote(n)}?t={self.server.token}" for n in names]
+        self.reply(200, {"state": "done", "files": files})
 
 
-def serve(run, platforms, port=0, open_browser=True):
-    """Serve until Ctrl-C. run(argv) is the command line's main()."""
+def serve(platforms, port=0, open_browser=True, command=(sys.executable, "-m", "segue")):
+    """Serve until Ctrl-C. Each video is made by running `command make ...` as its own process."""
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    server.token, server.run, server.platforms = secrets.token_urlsafe(16), run, platforms
-    server.busy = threading.Lock()
+    server.token, server.platforms, server.command = secrets.token_urlsafe(16), platforms, list(command)
+    server.jobs = {}
     with tempfile.TemporaryDirectory(prefix="segue-ui-") as server.work:
         url = f"http://127.0.0.1:{server.server_port}/?t={server.token}"
         print(f"segue is running at {url}\nPress Ctrl-C to stop.", flush=True)
@@ -118,3 +153,7 @@ def serve(run, platforms, port=0, open_browser=True):
             server.serve_forever()
         except KeyboardInterrupt:
             print("\nStopped.")
+        finally:
+            for job in server.jobs.values():
+                if job.running:
+                    job.proc.terminate()
