@@ -171,7 +171,8 @@ segue VIDEO [options]
 
   --title TEXT         hook title for the first 3 seconds
   --name, --role TEXT  name tag
-  --formats LIST       4x5,9x16,1x1,16x9 (default 4x5)
+  --platform NAME      linkedin (4x5), reels or tiktok (9x16); comma separated for several
+  --formats LIST       exact shapes instead: 4x5,9x16,1x1,16x9 (default 4x5)
   --style STYLE        clean | highlight | box
   --zoom MODE          punch | smooth | off
   --start, --end SEC   use part of the clip (default: first word to last word)

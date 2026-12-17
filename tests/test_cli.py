@@ -338,3 +338,19 @@ def test_non_interactive_transcription_asks_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked"))
     got = cli.get_words(ns(), "/v/talk.mp4", str(tmp_path))
     assert got[0]["w"] == "Priy"
+
+
+@pytest.mark.parametrize("platform, formats", [
+    (None, ["4x5"]), ("reels", ["9x16"]), ("tiktok", ["9x16"]), ("linkedin,reels,tiktok", ["4x5", "9x16"]),
+])
+def test_platform_picks_the_formats(platform, formats):
+    assert cli.format_list(ns(platform=platform, formats=None)) == formats
+
+
+def test_formats_win_over_platform():
+    assert cli.format_list(ns(platform="reels", formats="1x1,16x9")) == ["1x1", "16x9"]
+
+
+def test_unknown_platform_lists_the_choices():
+    with pytest.raises(SystemExit, match="linkedin, reels, tiktok"):
+        cli.format_list(ns(platform="myspace", formats=None))

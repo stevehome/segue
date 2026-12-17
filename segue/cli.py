@@ -29,6 +29,7 @@ from .framing import find_faces, probe
 
 
 
+PLATFORMS = {"linkedin": "4x5", "reels": "9x16", "tiktok": "9x16"}
 PREVIEW_SECONDS = 6  # long enough for the title, then the name tag (which starts 3.5 s in)
 
 
@@ -151,8 +152,20 @@ def write_srt(path, words, start, end):
         f.write(to_srt(rel))
 
 
+def format_list(args):
+    """--formats if given, else the formats for --platform, else 4x5."""
+    if args.formats:
+        return args.formats.split(",")
+    names = [p.strip() for p in (args.platform or "linkedin").split(",")]
+    for n in names:
+        if n not in PLATFORMS:
+            sys.exit(f"Unknown platform {n!r}. Choose from: {', '.join(PLATFORMS)}")
+    return list(dict.fromkeys(PLATFORMS[n] for n in names))
+
+
 def cmd_make(args):
     need_ffmpeg()
+    formats = format_list(args)[:1] if args.preview else format_list(args)
     need_subtitles()
     interactive = sys.stdin.isatty() and not args.yes
     if not args.video:
@@ -179,7 +192,6 @@ def cmd_make(args):
         end = min(end, start + PREVIEW_SECONDS)
     faces, focus = speaker_position(args, video, start, end)
     base = slugify(args.slug or os.path.splitext(os.path.basename(video))[0])
-    formats = args.formats.split(",")[:1] if args.preview else args.formats.split(",")
     made = []
     for fmt in formats:
         fmt = fmt.strip().replace(":", "x")
@@ -227,7 +239,8 @@ def main(argv=None):
     m.add_argument("--title")
     m.add_argument("--name", help="speaker's name")
     m.add_argument("--role", help="speaker's role")
-    m.add_argument("--formats", default="4x5", help="any of 4x5,9x16,1x1,16x9, comma separated")
+    m.add_argument("--platform", help="where it's going: linkedin (4x5), reels or tiktok (9x16); comma separated")
+    m.add_argument("--formats", help="exact shapes instead: any of 4x5,9x16,1x1,16x9, comma separated")
     m.add_argument("--style", choices=["clean", "highlight", "box"], help="subtitle style")
     m.add_argument("--zoom", choices=["punch", "smooth", "off"], help="auto-zoom mode")
     m.add_argument("--start", type=float, help="start time in seconds (default: just before the first word)")
