@@ -75,3 +75,17 @@ def test_braces_in_speech_cannot_break_the_file():
 
 def test_size_option_changes_font_size():
     assert ass("hi there.", "clean", size=2.0) != ass("hi there.", "clean")
+
+
+def test_style_off_writes_no_captions():
+    assert "Dialogue" not in ass("Hello there friend.", "off")
+
+
+def test_max_lines_one_never_breaks_a_caption_onto_two_lines():
+    text = "this is a fairly long sentence that would normally wrap onto two lines."
+    assert "\\N" in ass(text, "clean") and "\\N" not in ass(text, "clean", max_lines=1)
+
+
+def test_max_seconds_makes_shorter_captions():
+    text = " ".join(["word"] * 20)
+    assert len(ass(text, "clean", max_seconds=1.0).splitlines()) > len(ass(text, "clean", max_seconds=3.0).splitlines())

@@ -40,9 +40,9 @@ def chunk(words, max_chars=26, max_lines=2, max_dur=3.0):
     return out
 
 
-def wrap(words, max_chars):
+def wrap(words, max_chars, max_lines=2):
     """Balanced lines: two lines of similar length beat one long and one short."""
-    if len(" ".join(w["w"] for w in words)) <= max_chars or len(words) < 2:
+    if max_lines == 1 or len(" ".join(w["w"] for w in words)) <= max_chars or len(words) < 2:
         return [words]
     best = min(range(1, len(words)),
                key=lambda i: max(len(" ".join(w["w"] for w in words[:i])),
@@ -111,7 +111,7 @@ def build_ass(words, W, H, theme, dur, font_name="Inter"):
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     ev = []
-    caps = chunk(words, max_chars)
+    caps = [] if style == "off" else chunk(words, max_chars, cfg["max_lines"], cfg["max_seconds"])
     for ci, cap in enumerate(caps):
         start = cap[0]["s"]
         end = min(cap[-1]["e"] + 0.25, dur)
@@ -119,7 +119,7 @@ def build_ass(words, W, H, theme, dur, font_name="Inter"):
             end = min(end, caps[ci + 1][0]["s"])
         if end - start < 0.12:
             continue
-        rows = wrap(cap, max_chars)
+        rows = wrap(cap, max_chars, cfg["max_lines"])
         hl = style == "highlight"
         marks = [(max(w["s"], start), i) for i, w in enumerate(cap)] if hl else [(start, None)]
         marks[0] = (start, marks[0][1])

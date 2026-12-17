@@ -59,6 +59,8 @@ def test_colours():
     ({"zoom": {"mode": "wobble"}}, "zoom.mode"),
     ({"logo_corner": "middle"}, "logo_corner"),
     ({"captions": {"position": "low"}}, "captions.position"),
+    ({"captions": {"max_lines": 3}}, "captions.max_lines"),
+    ({"captions": {"max_seconds": 0}}, "captions.max_seconds"),
 ])
 def test_bad_theme_values_exit_with_a_clear_message(tmp_path, bad, text):
     path = tmp_path / "theme.json"

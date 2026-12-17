@@ -152,10 +152,12 @@ preview and offer tweaks in plain English ("bigger subtitles", "calmer zooms").
 | `colors.text` | Subtitle text colour. White by default. |
 | `colors.dark` | End card and name tag background. |
 | `font` | Path to your brand's `.ttf` or `.otf`. Leave `null` for the bundled Inter. |
-| `captions.style` | `clean`, `highlight` or `box`. |
+| `captions.style` | `clean`, `highlight`, `box`, or `off` for no subtitles. |
 | `captions.position` | `auto` keeps subtitles clear of app buttons, or a number like `0.75` (fraction of the height). |
 | `captions.size` | `1.15` for bigger subtitles, `0.9` for smaller. |
 | `captions.uppercase` | `true` for ALL CAPS subtitles. |
+| `captions.max_lines` | `1` or `2` lines per caption (default 2). |
+| `captions.max_seconds` | Longest a caption stays on screen (default 3). Lower means fewer words at a time. |
 | `zoom.mode` | `punch` (quick cuts in and out), `smooth` (eased) or `off` (reframing only). |
 | `zoom.strength` | How tight the punch-in is. `1.2` is 20% closer. |
 | `end_card.headline` | The line under the logo, e.g. "Join us at the next one". |

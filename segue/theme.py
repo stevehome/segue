@@ -16,10 +16,12 @@ DEFAULT = {
     "colors": {"accent": "#7C5CFF", "dark": "#111318", "text": "#FFFFFF"},
     "font": None,            # path to a .ttf/.otf, or null for the bundled Inter
     "captions": {
-        "style": "highlight",  # clean | highlight | box
+        "style": "highlight",  # clean | highlight | box | off
         "position": "auto",    # or a number: caption centre as a fraction of the height
         "size": 1.0,           # multiplier on the default size
         "uppercase": False,
+        "max_lines": 2,        # 1 or 2 lines per caption
+        "max_seconds": 3.0,    # longest a caption stays up
     },
     "zoom": {"mode": "punch", "strength": 1.2},  # punch | smooth | off
     "end_card": {"headline": "", "cta": "", "seconds": 3.0},
@@ -36,7 +38,7 @@ def merge(base, extra):
 
 
 CHOICES = {
-    ("captions", "style"): ("clean", "highlight", "box"),
+    ("captions", "style"): ("clean", "highlight", "box", "off"),
     ("zoom", "mode"): ("punch", "smooth", "off"),
 }
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
@@ -52,6 +54,11 @@ def validate(t, path):
             sys.exit(f"{path}: {group}.{key} must be one of {', '.join(allowed)}, not {t[group][key]!r}")
     if t["logo_corner"] not in CORNERS:
         sys.exit(f"{path}: logo_corner must be one of {', '.join(CORNERS)}, not {t['logo_corner']!r}")
+    if t["captions"]["max_lines"] not in (1, 2):
+        sys.exit(f"{path}: captions.max_lines must be 1 or 2, not {t['captions']['max_lines']!r}")
+    secs = t["captions"]["max_seconds"]
+    if not isinstance(secs, (int, float)) or secs <= 0:
+        sys.exit(f"{path}: captions.max_seconds must be a number above 0, not {secs!r}")
     pos = t["captions"]["position"]
     if pos != "auto" and not isinstance(pos, (int, float)):
         sys.exit(f"{path}: captions.position must be \"auto\" or a number like 0.75, not {pos!r}")
