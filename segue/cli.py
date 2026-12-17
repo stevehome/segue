@@ -28,6 +28,9 @@ from .framing import find_faces, probe
 
 
 
+PREVIEW_SECONDS = 6  # long enough for the title, then the name tag (which starts 3.5 s in)
+
+
 def need_ffmpeg():
     if not FF.found():
         sys.exit(f"segue needs ffmpeg.\n  {D.FFMPEG_HELP}")
@@ -169,17 +172,23 @@ def cmd_make(args):
     words = get_words(args, video, out)
     _, _, length = probe(video)
     start, end = clip_range(args, words, length)
+    if args.preview:
+        end = min(end, start + PREVIEW_SECONDS)
     faces, focus = speaker_position(args, video, start, end)
     base = slugify(args.slug or os.path.splitext(os.path.basename(video))[0])
+    formats = args.formats.split(",")[:1] if args.preview else args.formats.split(",")
     made = []
-    for fmt in args.formats.split(","):
+    for fmt in formats:
         fmt = fmt.strip().replace(":", "x")
         if fmt not in R.FORMATS:
             sys.exit(f"Unknown format {fmt}. Choose from {', '.join(R.FORMATS)}")
-        path = os.path.join(out, f"{base}-{fmt}.mp4")
+        path = os.path.join(out, f"{base}{'-preview' if args.preview else ''}-{fmt}.mp4")
         R.render(video, path, theme, words, fmt, start, end, args.title, args.name, args.role,
                  faces=faces, focus=focus, verbose=args.verbose)
         made.append(path)
+    if args.preview:
+        return print(f"\nPreview (the first {PREVIEW_SECONDS} seconds, then the end card):\n  {made[0]}\n"
+                     "Happy with it? Run again without --preview.")
     sheet = R.contact_sheet(made[0], os.path.join(out, f"{base}-preview.jpg"))
     srt = os.path.join(out, f"{base}.srt")
     write_srt(srt, words, start, end)
@@ -223,6 +232,8 @@ def main(argv=None):
     m.add_argument("--focus", help="frame this point instead of tracking faces: x,y as fractions, e.g. 0.6,0.4")
     m.add_argument("--slug", help="base name for output files")
     m.add_argument("--retranscribe", action="store_true", help="ignore a saved transcript")
+    m.add_argument("--preview", action="store_true",
+                   help=f"quick check of the look: the first {PREVIEW_SECONDS} seconds and the end card, first format only")
     m.add_argument("--verbose", action="store_true", help="show everything ffmpeg says")
     m.add_argument("-y", "--yes", action="store_true", help="never ask questions (for scripts and Claude)")
     m.set_defaults(fn=cmd_make)

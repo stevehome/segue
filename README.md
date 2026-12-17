@@ -176,6 +176,7 @@ segue VIDEO [options]
   --fix HEARD=RIGHT    correct a misheard word everywhere, e.g. --fix "meet-up=meetup"
   --focus X,Y          frame a fixed point instead of tracking faces
   --theme FILE         use this brand theme file
+  --preview            quick look at the styling: the first 6 seconds plus the end card, first format only
   --verbose            show everything ffmpeg says (to find out why a render failed)
   --brand NAME         use NAME.json from ./themes, ./examples or ~/.config/segue
   --lang CODE          non-English speech (needs the Whisper extra, see the FAQ)

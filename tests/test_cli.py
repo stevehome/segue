@@ -277,3 +277,49 @@ def test_init_saves_under_the_brand_name_and_says_how_to_use_it(tmp_path, monkey
     monkeypatch.setattr(cli.T, "yes", lambda *a, **k: False)
     cli.cmd_init(ns(theme=None))
     assert "--brand acme-co" in capsys.readouterr().out
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    """Run `segue make` on a pretend 60 s video; returns (run, calls) where calls holds each render."""
+    video = tmp_path / "clip.mp4"
+    video.write_text("x")
+    calls, sheets = [], []
+    words = [{"w": "Hello", "s": 1.0, "e": 1.4}, {"w": "there.", "s": 40.0, "e": 40.5}]
+    monkeypatch.setattr(cli, "need_ffmpeg", lambda: None)
+    monkeypatch.setattr(cli, "need_subtitles", lambda: None)
+    monkeypatch.setattr(cli, "get_words", lambda *a: words)
+    monkeypatch.setattr(cli, "probe", lambda v: (640, 360, 60.0))
+    monkeypatch.setattr(cli, "speaker_position", lambda *a: ([], None))
+    monkeypatch.setattr(cli.R, "render", lambda v, path, theme, w, fmt, start, end, *a, **k:
+                        calls.append((os.path.basename(path), fmt, start, end)))
+    monkeypatch.setattr(cli.R, "contact_sheet", lambda made, path: sheets.append(path) or path)
+
+    def run(*flags):
+        cli.main(["make", str(video), "--out", str(tmp_path / "out"), "-y", *flags])
+    run.sheets = sheets
+    return run, calls
+
+
+def test_preview_renders_only_the_first_seconds_in_the_first_format(make, tmp_path, capsys):
+    run, calls = make
+    run("--preview", "--formats", "9x16,4x5")
+    (name, fmt, start, end), = calls
+    assert name == "clip-preview-9x16.mp4" and fmt == "9x16"
+    assert end - start == pytest.approx(cli.PREVIEW_SECONDS)
+    assert "Happy with it?" in capsys.readouterr().out
+    assert run.sheets == [] and not (tmp_path / "out" / "clip.srt").exists()
+
+
+def test_a_short_clip_is_previewed_whole(make):
+    run, calls = make
+    run("--preview", "--start", "10", "--end", "12")
+    assert calls[0][2:] == (10.0, 12.0)
+
+
+def test_without_preview_every_format_is_rendered_in_full(make, tmp_path):
+    run, calls = make
+    run("--formats", "9x16,4x5")
+    assert [c[0] for c in calls] == ["clip-9x16.mp4", "clip-4x5.mp4"]
+    assert calls[0][3] - calls[0][2] > 30
+    assert len(run.sheets) == 1 and (tmp_path / "out" / "clip.srt").exists()
