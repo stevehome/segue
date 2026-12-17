@@ -20,6 +20,7 @@ from . import brands as B
 from . import doctor as D
 from . import ffmpeg as FF
 from . import setup as S
+from . import ui as UI
 from . import render as R
 from . import review as RV
 from . import theme as T
@@ -226,7 +227,7 @@ def cmd_make(args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    cmds = {"make", "init", "transcribe", "doctor", "setup", "brands"}
+    cmds = {"make", "init", "transcribe", "doctor", "setup", "brands", "ui"}
     if not argv or (argv[0] not in cmds and argv[0] not in ("-h", "--help", "--version")):
         argv = ["make"] + argv
     ap = argparse.ArgumentParser(prog="segue", description=__doc__,
@@ -272,6 +273,10 @@ def main(argv=None):
     t.add_argument("video")
     common(t)
     t.set_defaults(fn=cmd_transcribe)
+    ui = sub.add_parser("ui", help="make videos from a web page on this computer")
+    ui.add_argument("--port", type=int, default=0, help="port to listen on (default: any free one)")
+    ui.add_argument("--no-browser", action="store_true", help="just print the link")
+    ui.set_defaults(fn=lambda args: UI.serve(main, PLATFORMS, args.port, not args.no_browser))
     d = sub.add_parser("doctor", help="check that everything segue needs is installed")
     d.set_defaults(fn=lambda args: D.run())
     br = sub.add_parser("brands", help="list the brands you can use with --brand")
