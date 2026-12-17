@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 
 from . import __version__
@@ -163,6 +164,14 @@ def format_list(args):
     return list(dict.fromkeys(PLATFORMS[n] for n in names))
 
 
+def open_folder(path):
+    """Show the folder in Finder, Explorer or the file manager."""
+    if sys.platform == "win32":
+        os.startfile(path)
+    else:
+        subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", path], check=False)
+
+
 def cmd_make(args):
     need_ffmpeg()
     formats = format_list(args)[:1] if args.preview else format_list(args)
@@ -202,14 +211,17 @@ def cmd_make(args):
                  faces=faces, focus=focus, verbose=args.verbose)
         made.append(path)
     if args.preview:
-        return print(f"\nPreview (the first {PREVIEW_SECONDS} seconds, then the end card):\n  {made[0]}\n"
-                     "Happy with it? Run again without --preview.")
+        print(f"\nPreview (the first {PREVIEW_SECONDS} seconds, then the end card):\n  {made[0]}\n"
+              "Happy with it? Run again without --preview.")
+        return open_folder(out) if interactive else None
     sheet = R.contact_sheet(made[0], os.path.join(out, f"{base}-preview.jpg"))
     srt = os.path.join(out, f"{base}.srt")
     write_srt(srt, words, start, end)
     print("\nDone:")
     for p in made + [sheet, srt]:
         print("  " + p)
+    if interactive:
+        open_folder(out)
 
 
 def main(argv=None):

@@ -354,3 +354,20 @@ def test_formats_win_over_platform():
 def test_unknown_platform_lists_the_choices():
     with pytest.raises(SystemExit, match="linkedin, reels, tiktok"):
         cli.format_list(ns(platform="myspace", formats=None))
+
+
+def test_open_folder_uses_the_platform_opener(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **k: calls.append(cmd))
+    monkeypatch.setattr(cli.sys, "platform", "darwin")
+    cli.open_folder("/out")
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    cli.open_folder("/out")
+    assert calls == [["open", "/out"], ["xdg-open", "/out"]]
+
+
+def test_the_folder_is_not_opened_with_yes(make, monkeypatch):
+    run, _ = make
+    monkeypatch.setattr(cli, "open_folder", lambda p: pytest.fail("opened"))
+    run()
+    run("--preview")

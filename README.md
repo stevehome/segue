@@ -70,7 +70,7 @@ the video (title, speaker name and role). The first transcription downloads a sp
 Windows and Linux: `pip install git+https://github.com/SophieLucassen/segue`, then the same
 `segue talk.mov`.
 
-The video can be anywhere: give its path, and the results go in a `segue-out` folder next to it
+The video can be anywhere: give its path, and the results go in a `segue-out` folder next to it (and opens it when you ran it in a terminal and answered the questions)
 (or wherever `--out` says).
 
 ### Check your setup
