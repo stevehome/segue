@@ -24,3 +24,26 @@ jobs:
         run: |
           uv run python -c "from segue import ffmpeg; print(ffmpeg.exe()); assert 'imageio_ffmpeg' in ffmpeg.exe()"
           uv run segue doctor
+  starter:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Segue.bat installs uv and segue, passes the checks and serves the page
+        shell: pwsh
+        env:
+          SEGUE_SOURCE: ${{ github.workspace }}
+        run: |
+          $p = Start-Process cmd -ArgumentList '/c', 'install\Segue.bat', '--no-browser', '--port', '8765' `
+            -RedirectStandardOutput out.log -RedirectStandardError err.log -PassThru
+          $deadline = (Get-Date).AddMinutes(12)
+          while ((Get-Date) -lt $deadline -and -not $p.HasExited `
+                 -and -not (Select-String -Path out.log -Pattern 'segue is running' -Quiet)) { Start-Sleep 3 }
+          Get-Content out.log, err.log
+          $url = (Select-String -Path out.log -Pattern 'http://127\.0\.0\.1:\d+/\?t=\S+').Matches[0].Value
+          $models = Invoke-RestMethod ($url -replace '/\?', '/models?')
+          $models | ConvertTo-Json
+          taskkill /PID $p.Id /T /F
+          if ($null -eq $models.missing) { throw 'The page did not answer' }
