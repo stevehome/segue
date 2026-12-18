@@ -73,7 +73,11 @@ That's it. The first run asks for your brand details and saves them; after that 
 the video (title, speaker name and role). The first transcription downloads a speech model once
 (about 640 MB).
 
-Windows and Linux: `pip install git+https://github.com/SophieLucassen/segue`, then the same
+**On Windows, without a terminal:** download [`install/Segue.bat`](install/Segue.bat) and double-click it.
+If SmartScreen warns about it, choose More info, then Run anyway. It does the same as the Mac one: installs
+what segue needs, checks everything is ready, updates segue, and opens it in your browser.
+
+Windows and Linux from a terminal: `pip install git+https://github.com/SophieLucassen/segue`, then the same
 `segue talk.mov`.
 
 The video can be anywhere: give its path, and the results go in a `segue-out` folder next to it (and opens it when you ran it in a terminal and answered the questions)
