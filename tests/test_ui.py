@@ -162,6 +162,7 @@ def test_several_platforms_are_passed_as_one_list(server):
 
 def test_made_files_are_kept_in_the_videos_folder(server, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     job = json.loads(server.make()[1])["job"]
     done = server.finish(job)
     kept = tmp_path / ("Movies" if sys.platform == "darwin" else "Videos") / "segue"
@@ -173,6 +174,7 @@ def test_a_failed_save_is_reported_and_does_not_wedge_the_page(server, tmp_path,
     (tmp_path / "Movies").write_text("a file, not a folder")
     (tmp_path / "Videos").write_text("a file, not a folder")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     job = json.loads(server.make()[1])["job"]
     done = server.finish(job)
     assert done["state"] == "error" and "couldn't save" in done["message"]
@@ -208,6 +210,7 @@ def save_brand(server, query, data=b""):
 
 def test_a_brand_is_saved_with_its_logo_and_can_be_loaded(server, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     status, body = save_brand(server, "name=Acme%20Co&accent=%23ff0000&headline=Hello&cta=acme.co&filename=l.png", b"png")
     assert (status, json.loads(body)) == (200, {"brand": "acme-co"})
     t = ui.theme.load(str(tmp_path / ".config" / "segue" / "acme-co.json"))
@@ -217,12 +220,14 @@ def test_a_brand_is_saved_with_its_logo_and_can_be_loaded(server, tmp_path, monk
 
 def test_a_brand_without_a_logo_has_none(server, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     save_brand(server, "name=Plain&accent=%2300ff00")
     assert ui.theme.load(str(tmp_path / ".config" / "segue" / "plain.json"))["logo"] is None
 
 
 def test_a_brand_needs_a_name_and_wont_overwrite(server, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     assert save_brand(server, "name=&accent=%23ff0000")[0] == 409
     assert save_brand(server, "name=Acme&accent=%23ff0000")[0] == 200
     status, body = save_brand(server, "name=Acme&accent=%23ff0000")

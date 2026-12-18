@@ -36,13 +36,17 @@ jobs:
         env:
           SEGUE_SOURCE: ${{ github.workspace }}
         run: |
+          # pwsh 7 leaves a PSModulePath that Windows PowerShell 5.1 (which Segue.bat runs) can't use
+          $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
           $p = Start-Process cmd -ArgumentList '/c', 'install\Segue.bat', '--no-browser', '--port', '8765' `
             -RedirectStandardOutput out.log -RedirectStandardError err.log -PassThru
           $deadline = (Get-Date).AddMinutes(12)
           while ((Get-Date) -lt $deadline -and -not $p.HasExited `
-                 -and -not (Select-String -Path out.log -Pattern 'segue is running' -Quiet)) { Start-Sleep 3 }
+                 -and -not (Select-String -Path out.log -Pattern 'segue is running|Something went wrong' -Quiet)) { Start-Sleep 3 }
           Get-Content out.log, err.log
-          $url = (Select-String -Path out.log -Pattern 'http://127\.0\.0\.1:\d+/\?t=\S+').Matches[0].Value
+          $link = Select-String -Path out.log -Pattern 'http://127\.0\.0\.1:\d+/\?t=\S+'
+          if (-not $link) { taskkill /PID $p.Id /T /F; throw 'Segue.bat did not start the page' }
+          $url = $link.Matches[0].Value
           $models = Invoke-RestMethod ($url -replace '/\?', '/models?')
           $models | ConvertTo-Json
           taskkill /PID $p.Id /T /F
