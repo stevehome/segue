@@ -2,6 +2,7 @@
 
 Listens on 127.0.0.1 only, and every request needs the random token in the link segue prints.
 """
+import glob
 import html
 import json
 import os
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 from . import brands
+from . import review
 from .page import PAGE
 
 SHOWN = (".mp4", ".jpg", ".srt")
@@ -32,11 +34,20 @@ def page(platforms):
     return PAGE.replace("{{BRANDS}}", brand_options).replace("{{PLATFORMS}}", platform_options)
 
 
-class Job:
-    """One `segue make` running as its own process. `message` is the latest line it printed."""
+def unusual_words(out):
+    with open(glob.glob(os.path.join(out, "*.words.json"))[0], encoding="utf-8") as f:
+        return review.unusual(json.load(f))
 
-    def __init__(self, command, out):
-        self.out, self.message, self.code = out, "Starting...", None
+
+class Job:
+    """One `segue transcribe` or `segue make` running as its own process.
+
+    `message` is the latest line it printed.
+    """
+
+    def __init__(self, command, video, out, kind):
+        self.video, self.out, self.kind = video, out, kind
+        self.message, self.code = "Starting...", None
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         threading.Thread(target=self.watch, daemon=True).start()
@@ -91,11 +102,14 @@ class Handler(BaseHTTPRequestHandler):
         if not (parsed := self.parse()):
             return
         path, q = parsed
-        if path != "/make":
+        if path not in ("/upload", "/make"):
             return self.reply(404, {"error": "Not found"})
         if any(j.running for j in self.server.jobs.values()):
-            return self.reply(409, {"error": "Still making the last video. Try again when it's done."})
-        self.start(q)
+            return self.reply(409, {"error": "Still working on the last video. Try again when it's done."})
+        if path == "/upload":
+            self.upload(q)
+        else:
+            self.make(q)
 
     def download(self, job, name):
         file = os.path.join(self.server.work, job, "out", os.path.basename(name))
@@ -117,14 +131,28 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
         return job, video, os.path.join(folder, "out")
 
-    def start(self, q):
+    def upload(self, q):
+        """Save the video and transcribe it, so the words can be checked before making."""
         job, video, out = self.receive(q)
-        argv = ["make", video, "-y", "--out", out, "--platform", q.get("platform") or "linkedin"]
+        argv = ["transcribe", video, "--out", out]
+        self.server.jobs[job] = Job(self.server.command + argv, video, out, "transcribe")
+        self.reply(200, {"job": job})
+
+    def make(self, q):
+        """Make (or preview) an uploaded video. The job id stays the same; the new job replaces the old."""
+        if q.get("job") not in self.server.jobs:
+            return self.reply(404, {"error": "Unknown job"})
+        old = self.server.jobs[q["job"]]
+        argv = ["make", old.video, "-y", "--out", old.out, "--platform", q.get("platform") or "linkedin"]
         for flag in ("brand", "title", "name", "role"):
             if q.get(flag):
                 argv += [f"--{flag}", q[flag]]
-        self.server.jobs[job] = Job(self.server.command + argv, out)
-        self.reply(200, {"job": job})
+        if q.get("preview"):
+            argv.append("--preview")
+        for fix in parse_qs(urlparse(self.path).query).get("fix", []):
+            argv += ["--fix", fix]
+        self.server.jobs[q["job"]] = Job(self.server.command + argv, old.video, old.out, "make")
+        self.reply(200, {"job": q["job"]})
 
     def status(self, job):
         if job not in self.server.jobs:
@@ -134,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"state": "running", "message": j.message})
         if j.code:
             return self.reply(200, {"state": "error", "message": j.message})
+        if j.kind == "transcribe":
+            return self.reply(200, {"state": "transcribed", "unusual": unusual_words(j.out)})
         names = sorted((n for n in os.listdir(j.out) if n.endswith(SHOWN)), key=lambda n: (not n.endswith(".mp4"), n))
         files = [f"/out/{job}/{quote(n)}?t={self.server.token}" for n in names]
         self.reply(200, {"state": "done", "files": files})
