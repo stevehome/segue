@@ -1,6 +1,6 @@
 #!/bin/bash
 # Double-click to set up segue on a Mac (first time) and open it in your browser.
-# Needs only an internet connection: it installs uv, which brings its own Python.
+# Each run also updates segue. Needs only an internet connection: it installs uv, which brings its own Python.
 SOURCE="${SEGUE_SOURCE:-https://github.com/SophieLucassen/segue/archive/refs/heads/main.zip}"
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -17,9 +17,10 @@ if ! command -v uv >/dev/null; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
 
-if ! command -v segue >/dev/null; then
-  echo "Installing segue (one time, a minute or two)..."
-  uv tool install "$SOURCE"
+echo "Installing or updating segue (a minute or two the first time)..."
+if ! uv tool install --reinstall-package segue-video "$SOURCE"; then
+  command -v segue >/dev/null || stop
+  echo "Couldn't check for updates, so using the version you have."
 fi
 
 echo; echo "Checking everything segue needs:"
