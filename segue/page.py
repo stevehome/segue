@@ -8,6 +8,7 @@ PAGE = """<!doctype html>
   #drop { border: 2px dashed #888; border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; }
   #drop.over { border-color: #7C5CFF; background: #f4f1ff; }
   label { display: block; margin-top: 1rem; }
+  label.check { margin-top: .3rem; }
   input[type=text], select { width: 100%; padding: .4rem; box-sizing: border-box; }
   button { margin-top: 1.5rem; padding: .6rem 1.4rem; font-size: 1rem; }
   video { width: 100%; margin-top: 1rem; }
@@ -29,7 +30,7 @@ PAGE = """<!doctype html>
   <label>End card link, e.g. yoursite.com <input type="text" id="cta"></label>
   <button id="savebrand">Save brand</button>
 </details>
-<label>Where is it going? <select id="platform">{{PLATFORMS}}</select></label>
+<fieldset id="platforms"><legend>Where is it going? (tick as many as you like)</legend>{{PLATFORMS}}</fieldset>
 <label>Title (first 3 seconds) <input type="text" id="title"></label>
 <label>Speaker's name <input type="text" id="name"></label>
 <label>Speaker's role <input type="text" id="role"></label>
@@ -98,7 +99,10 @@ async function run(preview) {
   try {
     if (!job && !await transcribe()) return busy(false);
     const q = new URLSearchParams({ t: token, job });
-    for (const k of ["brand", "platform", "title", "name", "role"]) q.set(k, $(k).value);
+    for (const k of ["brand", "title", "name", "role"]) q.set(k, $(k).value);
+    const chosen = [...document.querySelectorAll("#platforms input:checked")].map(i => i.value);
+    if (!chosen.length) throw new Error("Tick at least one place it is going.");
+    q.set("platform", chosen.join(","));
     if (preview) q.set("preview", "1");
     for (const i of $("words").querySelectorAll("input"))
       if (i.value.trim()) q.append("fix", `${i.dataset.heard}=${i.value.trim()}`);

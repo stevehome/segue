@@ -103,6 +103,7 @@ def test_page_lists_visible_brands_and_platforms(server):
     page = body.decode()
     assert status == 200 and '<option value="acme">' in page and 'value="old"' not in page
     assert "reels (9x16)" in page and "My default brand" in page
+    assert page.count('type="checkbox" name="platform"') == 2 and 'value="linkedin" checked' in page
 
 
 def test_models_lists_what_is_missing(server, monkeypatch):
@@ -151,6 +152,12 @@ def test_the_command_gets_the_chosen_options(server):
     line = server.srv.jobs[job].message
     assert "-y" in line and "--brand acme" in line and "--platform reels" in line
     assert "--title Hi" in line and "--name" not in line
+
+
+def test_several_platforms_are_passed_as_one_list(server):
+    job = json.loads(server.make("platform=linkedin%2Creels")[1])["job"]
+    server.finish(job)
+    assert "--platform linkedin,reels" in server.srv.jobs[job].message
 
 
 def test_made_files_are_kept_in_the_videos_folder(server, tmp_path, monkeypatch):

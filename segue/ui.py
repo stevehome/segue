@@ -23,6 +23,12 @@ from .page import PAGE
 SHOWN = (".mp4", ".jpg", ".srt")
 
 
+def checkboxes(pairs):
+    """One checkbox per platform; the first is ticked."""
+    return "".join(f'<label class="check"><input type="checkbox" name="platform" value="{html.escape(v)}"'
+                   f'{" checked" if i == 0 else ""}> {html.escape(label)}</label>' for i, (v, label) in enumerate(pairs))
+
+
 def options(pairs):
     return "".join(f'<option value="{html.escape(v)}">{html.escape(label)}</option>' for v, label in pairs)
 
@@ -30,7 +36,7 @@ def options(pairs):
 def page(platforms):
     names = [n for n, _, hidden in brands.all_brands() if not hidden and n != "default"]
     brand_options = options([("", "My default brand")] + [(n, n) for n in names])
-    platform_options = options([(p, f"{p} ({fmt})") for p, fmt in platforms.items()])
+    platform_options = checkboxes([(p, f"{p} ({fmt})") for p, fmt in platforms.items()])
     return PAGE.replace("{{BRANDS}}", brand_options).replace("{{PLATFORMS}}", platform_options)
 
 
