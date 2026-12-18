@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,8 +17,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import brands
-from . import review
+from . import brands, review, setup, theme
 from .page import PAGE
 
 SHOWN = (".mp4", ".jpg", ".srt")
@@ -32,6 +32,16 @@ def page(platforms):
     brand_options = options([("", "My default brand")] + [(n, n) for n in names])
     platform_options = options([(p, f"{p} ({fmt})") for p, fmt in platforms.items()])
     return PAGE.replace("{{BRANDS}}", brand_options).replace("{{PLATFORMS}}", platform_options)
+
+
+def saved_folder():
+    """Where finished videos are kept: ~/Movies/segue on a Mac, else ~/Videos/segue."""
+    return os.path.join(os.path.expanduser("~"), "Movies" if sys.platform == "darwin" else "Videos", "segue")
+
+
+def finished_files(out):
+    """The videos, picture and subtitles in `out`, the video first."""
+    return sorted((n for n in os.listdir(out) if n.endswith(SHOWN)), key=lambda n: (not n.endswith(".mp4"), n))
 
 
 def unusual_words(out):
@@ -57,7 +67,20 @@ class Job:
             for line in re.split(r"[\r\n]+", chunk.decode("utf-8", "replace")):
                 if line.strip():
                     self.message = line.strip()
-        self.code = self.proc.wait()
+        code = self.proc.wait()
+        if code == 0 and self.kind == "make":
+            try:
+                self.keep()
+            except OSError as e:
+                self.message, code = f"Made the video but couldn't save it to {saved_folder()}: {e}", 1
+        self.code = code
+
+    def keep(self):
+        """Copy the finished files out of the temporary folder, which goes when segue ui stops."""
+        folder = saved_folder()
+        os.makedirs(folder, exist_ok=True)
+        for name in finished_files(self.out):
+            shutil.copy2(os.path.join(self.out, name), folder)
 
     @property
     def running(self):
@@ -91,6 +114,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = path.split("/")
         if path == "/":
             self.reply(200, page(self.server.platforms).encode(), "text/html; charset=utf-8")
+        elif path == "/models":
+            self.reply(200, {"missing": [f"{label} ({size})" for label, size, *_ in setup.missing()]})
         elif path == "/status":
             self.status(q.get("job"))
         elif len(parts) == 4 and parts[1] == "out":
@@ -102,34 +127,80 @@ class Handler(BaseHTTPRequestHandler):
         if not (parsed := self.parse()):
             return
         path, q = parsed
-        if path not in ("/upload", "/make"):
+        if path == "/brand":
+            return self.save_brand(q)
+        if path not in ("/upload", "/make", "/setup"):
             return self.reply(404, {"error": "Not found"})
         if any(j.running for j in self.server.jobs.values()):
             return self.reply(409, {"error": "Still working on the last video. Try again when it's done."})
-        if path == "/upload":
-            self.upload(q)
-        else:
-            self.make(q)
+        {"/upload": self.upload, "/make": self.make, "/setup": self.download_models}[path](q)
 
     def download(self, job, name):
+        """Send a made file. Browsers ask for byte ranges to play and seek video, then hang up early."""
         file = os.path.join(self.server.work, job, "out", os.path.basename(name))
         if not os.path.isfile(file):
             return self.reply(404, {"error": "Not found"})
-        with open(file, "rb") as f:
-            self.reply(200, f.read(), "video/mp4" if file.endswith(".mp4") else "application/octet-stream")
+        size = os.path.getsize(file)
+        first, last = 0, size - 1
+        if m := re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "")):
+            start, end = m.groups()
+            first, last = (int(start), min(int(end or size - 1), size - 1)) if start else (max(0, size - int(end)), last)
+        self.send_response(206 if "Range" in self.headers else 200)
+        self.send_header("Content-Type", "video/mp4" if file.endswith(".mp4") else "application/octet-stream")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last - first + 1))
+        if "Range" in self.headers:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        self.end_headers()
+        try:
+            with open(file, "rb") as f:
+                f.seek(first)
+                left = last - first + 1
+                while left and (chunk := f.read(min(1 << 20, left))):
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def receive(self, q):
         job = secrets.token_hex(4)
         folder = os.path.join(self.server.work, job)
         os.makedirs(folder)
         video = os.path.join(folder, os.path.basename(q.get("filename") or "video.mp4"))
+        self.save_body(video)
+        return job, video, os.path.join(folder, "out")
+
+    def save_body(self, path):
         left = int(self.headers["Content-Length"])
-        with open(video, "wb") as f:
+        with open(path, "wb") as f:
             while left:
                 chunk = self.rfile.read(min(1 << 20, left))
                 f.write(chunk)
                 left -= len(chunk)
-        return job, video, os.path.join(folder, "out")
+
+    def save_brand(self, q):
+        """Save a new brand to ~/.config/segue. The body is the logo, or empty."""
+        name = (q.get("name") or "").strip()
+        path = brands.path_for(name or "")
+        if not name or os.path.exists(path):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            error = "Give the brand a name." if not name else f"A brand called {name} already exists."
+            return self.reply(409, {"error": error})
+        t = theme.merge(theme.DEFAULT, {"brand": name, "colors": {"accent": theme.norm_hex(q["accent"])},
+                                        "end_card": {"headline": q.get("headline", ""), "cta": q.get("cta", "")}})
+        if int(self.headers["Content-Length"]):
+            logos = os.path.join(self.server.work, "logo-" + secrets.token_hex(4))
+            os.makedirs(logos)
+            t["logo"] = os.path.join(logos, os.path.basename(q.get("filename") or "logo.png"))
+            self.save_body(t["logo"])
+        theme.copy_assets(t, path)
+        theme.save(t, path)
+        self.reply(200, {"brand": os.path.basename(path)[:-5]})
+
+    def download_models(self, q):
+        job = secrets.token_hex(4)
+        self.server.jobs[job] = Job(self.server.command + ["setup", "-y"], None, None, "setup")
+        self.reply(200, {"job": job})
 
     def upload(self, q):
         """Save the video and transcribe it, so the words can be checked before making."""
@@ -162,11 +233,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"state": "running", "message": j.message})
         if j.code:
             return self.reply(200, {"state": "error", "message": j.message})
+        if j.kind == "setup":
+            return self.reply(200, {"state": "done", "files": []})
         if j.kind == "transcribe":
             return self.reply(200, {"state": "transcribed", "unusual": unusual_words(j.out)})
-        names = sorted((n for n in os.listdir(j.out) if n.endswith(SHOWN)), key=lambda n: (not n.endswith(".mp4"), n))
-        files = [f"/out/{job}/{quote(n)}?t={self.server.token}" for n in names]
-        self.reply(200, {"state": "done", "files": files})
+        files = [f"/out/{job}/{quote(n)}?t={self.server.token}" for n in finished_files(j.out)]
+        self.reply(200, {"state": "done", "files": files, "folder": saved_folder()})
 
 
 def serve(platforms, port=0, open_browser=True, command=(sys.executable, "-m", "segue")):

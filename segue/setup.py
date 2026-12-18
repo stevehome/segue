@@ -7,9 +7,14 @@ MODELS = [("face model", "about 0.2 MB", doctor.check_face_model, framing.fetch_
           ("speech model", "about 640 MB", doctor.check_speech_model, transcribe.fetch_speech_model)]
 
 
+def missing():
+    """The models not downloaded yet, as (label, size, check, fetch)."""
+    return [m for m in MODELS if not m[2]()[0]]
+
+
 def run(yes=False):
     """Download whatever is missing, after asking unless `yes` or not in a terminal."""
-    todo = [m for m in MODELS if not m[2]()[0]]
+    todo = missing()
     if not todo:
         return print("Everything is downloaded already.")
     print("segue will download:")
