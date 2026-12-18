@@ -55,7 +55,13 @@ a six-week AI festival, then cleaned up and opened up for everyone.
 
 ## Quick start
 
-You need Python 3.10+. ffmpeg comes with segue, so there is nothing else to install. On a Mac:
+**On a Mac, without a terminal:** download [`install/Segue.command`](install/Segue.command) and
+double-click it. The first time, macOS may refuse to open a downloaded file: right-click it, choose
+Open, then Open again. It installs what segue needs (no Python required), checks that everything is
+ready, and opens segue in your browser. Run it again any time to open segue again. Finished videos go
+in `~/Movies/segue`.
+
+**Or from a terminal.** You need Python 3.10+. ffmpeg comes with segue, so there is nothing else to install. On a Mac:
 
 ```bash
 brew install pipx
